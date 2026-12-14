@@ -87,3 +87,7 @@ test("a turned-off step is not checked beyond its name; turning it on checks it"
   assert.doesNotThrow(() => checkDesign(blank([sloppy])));
   assert.throws(() => checkDesign(blank([{ ...sloppy, off: false }])), Refusal);
 });
+
+test("a drawn list that is not a list of named steps is refused at the door, not with a crash", () => {
+  for (const drawn of [null, [null], [{ kind: "plate" }], "x"]) assert.throws(() => checkDesign({ ...blank([]), drawn }, true), (e: unknown) => e instanceof Refusal);
+});
