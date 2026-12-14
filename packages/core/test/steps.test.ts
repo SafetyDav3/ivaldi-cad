@@ -63,3 +63,7 @@ test("canMove: a free move is allowed; a plate above its sketch, or a sketch bel
   assert.throws(() => canMove(list, 0, 3), (e: unknown) => e instanceof Refusal && (e as Error).message === "Base is made from Sketch 1, so Sketch 1 stays before Base.");
   assert.throws(() => canMove(list, 0, 4), /no place/);
 });
+
+test("a repeated name breaks the second step and leaves the first, and the plate that names it, built", () => {
+  assert.deepEqual(states(blank([SK, { ...SK }, FROM_SK])), ["Sketch 1:built", "Sketch 1:broken", "Base:built"]);
+});

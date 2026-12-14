@@ -26,7 +26,7 @@ export function stepList(design: Design): StepInfo[] {
   return drawn.map((raw) => {
     const info = (state: StepState, extra: Partial<StepInfo> = {}): StepInfo => {
       const i: StepInfo = { name: raw.name, kind: raw.kind, state, ...extra };
-      done.set(raw.name, i);
+      if (!done.has(raw.name)) done.set(raw.name, i); // a repeated name is its own refusal; it must not hide the first step
       return i;
     };
     if (isOff(raw)) return info("off");
