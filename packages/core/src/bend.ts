@@ -11,11 +11,11 @@ const FORMAT = "ivaldi-bends@1";
 const KEYS = ["material", "t", "inside_r", "k", "source"];
 const TOP = ["format", "date", "name", "status", "source", "rows"];
 const EM = String.fromCharCode(0x2014);
-const pos = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n > 0 && n <= 2;
+const pos = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n > 0 && n <= 2; // CAD: sanity bound, a sheet is never over 2 in thick
 
 const checkK = (k: number, who: string): number => {
   // K runs 0 to 0.5: the neutral line lies inside the material.
-  if (!(k >= 0 && k <= 0.5)) throw new Refusal(`${who}: K factor ${k} is outside 0 to 0.5, so the row is wrong.`);
+  if (!(k >= 0 && k <= 0.5)) throw new Refusal(`${who}: K factor ${k} is outside 0 to 0.5, so the row is wrong.`); // CAD: the neutral line lies inside the material
   return k;
 };
 const checkRow = (r: unknown, i: number): BendRow => {
@@ -52,7 +52,7 @@ export function loadBendTable(raw: unknown): BendTable {
 
 /** The row for a material and thickness (within a thousandth of an inch), or a refusal naming both. */
 export function bendRow(table: BendTable, material: string, t: number): BendRow {
-  const row = table.rows.find((r) => r.material === material && Math.abs(r.t - t) < 0.001);
+  const row = table.rows.find((r) => r.material === material && Math.abs(r.t - t) < 0.001); // CAD: a thousandth of an inch, how close two thicknesses must be to be one row
   if (!row) throw new Refusal(`The bend table has no row for ${material} ${t} in thick, so its flat size would be a guess. Add the row, or make a test bend.`);
   return row;
 }
