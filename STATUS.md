@@ -25,6 +25,6 @@
 - The rules are in `docs/HOW-WE-WORK.md` (14 Dec 2026): one merger, one PR at a time, a fresh green run on the exact head with latest main in it, no pushes while main is red, browser tests three times locally, flaky tests fixed at the root and never skipped, at most three lanes on separate files, open PRs are ready PRs. Dave never merges and is never waited on. A pull request shows its test counts (passed, failed, skipped).
 - Restore point: tag `baseline-2026-12-14` on be31bf8 (main, tests green, 14 Dec 2026). The cloud is refused tag pushes, so it waits on Dave: `git tag baseline-2026-12-14 be31bf8 && git push origin baseline-2026-12-14`.
 
-**Open pull requests** (14 Dec 2026): 43 F1 bend defaults (stage 3), 44 E4 measure on screen (stage 2, draft), 54 RS3 CASTER_PLATE_T (stage 1). The reset list (12 to 28) is merged or closed.
+**Open pull requests** (14 Dec 2026): 54 RS3 CASTER_PLATE_T (stage 1). F1 bend defaults (43) and E4 measure on screen (44) are merged. The reset list (12 to 28) is merged or closed.
 
 **Why the reset** (14 Dec 2026): several threads each took "the next item" at once, main's tests went red in the public and private split, and fifteen pull requests piled up behind them. Five fixes were merged, the threads were stopped, and this page replaced 640 lines of dated notes, which are kept in `docs/status-history.md`.
