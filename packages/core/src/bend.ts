@@ -1,5 +1,5 @@
 // Bend defaults for sheet metal (WORKLIST F1). Kyle has no bend table (Dave, 14 Dec 2026), so the
-// engine starts from published K factors (rules/bends.json, dated and sourced) and the shop
+// engine starts from published K factors (bends.json, dated and sourced) and the shop
 // replaces a row from a test bend (calibrateFromTestBend). Lengths in inches, angles in degrees
 // from flat (90 is square). Sizes are outside sizes. Pure: safe in a browser.
 import { Refusal } from "./refusal.ts";

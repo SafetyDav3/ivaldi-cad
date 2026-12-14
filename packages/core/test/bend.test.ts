@@ -1,7 +1,7 @@
 // Bend defaults (F1): published K factors, the standard arithmetic, and a row worked back from a test bend.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import bends from "../src/rules/bends.json" with { type: "json" };
+import bends from "../src/bends.json" with { type: "json" };
 import { bendAllowance, bendDeduction, bendRow, calibrateFromTestBend, loadBendTable, outsideSetback, Refusal } from "../src/index.ts";
 
 const near = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} vs ${b}`);
