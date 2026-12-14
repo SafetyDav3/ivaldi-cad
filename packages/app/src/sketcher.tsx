@@ -16,7 +16,7 @@ export const nextSketchName = (names: readonly string[]) => { let n = 1; while (
 export const startSketch = (name: string): DrawnSketch => rectangle(newSketch(name, "front", [0, 0, 0]), [0, 0], [6, 4]).sketch;
 
 /** Did the solve move any point (more than a millionth of an inch)? A new lock that the drawing does not yet meet then pulls it into place. */
-const moved = (a: DrawnSketch, b: DrawnSketch) => Object.entries(a.points).some(([id, p]) => Math.abs(p[0] - b.points[id]![0]) > 1e-6 || Math.abs(p[1] - b.points[id]![1]) > 1e-6);
+const moved = (a: DrawnSketch, b: DrawnSketch) => Object.entries(a.points).some(([id, p]) => Math.abs(p[0] - b.points[id]![0]) > 1e-6 || Math.abs(p[1] - b.points[id]![1]) > 1e-6); // CAD: a millionth of an inch, below any drawn size
 
 async function solve(sketch: DrawnSketch, drag?: { point: string; to: [number, number] }): Promise<(Solved & { sketch: DrawnSketch }) | string> {
   try {
@@ -144,8 +144,8 @@ function SketchCard({ s, onPut, onTakeOut }: { s: DrawnSketch; onPut: (was: Draw
           return <circle key={id} class={`${cls} round`} fill="none" cx={X(c[0])} cy={Y(c[1])} r={i.d / 2} />;
         })}
         {sizing && Object.entries(s.items).map(([id, i]) => {
-          if ("line" in i) return <line key={`h${id}`} class="hit" data-item={id} stroke="transparent" stroke-width={12 * ratio} pointer-events="stroke" x1={X(s.points[i.line[0]]![0])} y1={Y(s.points[i.line[0]]![1])} x2={X(s.points[i.line[1]]![0])} y2={Y(s.points[i.line[1]]![1])} onClick={() => pick(id)} />;
-          if ("circle" in i) { const c = s.points[i.circle]!; return <circle key={`h${id}`} class="hit" data-item={id} fill="none" stroke="transparent" stroke-width={12 * ratio} pointer-events="stroke" cx={X(c[0])} cy={Y(c[1])} r={i.d / 2} onClick={() => pick(id)} />; }
+          if ("line" in i) return <line key={"h" + id} class="hit" data-item={id} stroke="transparent" stroke-width={12 * ratio} pointer-events="stroke" x1={X(s.points[i.line[0]]![0])} y1={Y(s.points[i.line[0]]![1])} x2={X(s.points[i.line[1]]![0])} y2={Y(s.points[i.line[1]]![1])} onClick={() => pick(id)} />; // CAD: a click target 12 screen units wide
+          if ("circle" in i) { const c = s.points[i.circle]!; return <circle key={"h" + id} class="hit" data-item={id} fill="none" stroke="transparent" stroke-width={12 * ratio} pointer-events="stroke" cx={X(c[0])} cy={Y(c[1])} r={i.d / 2} onClick={() => pick(id)} />; } // CAD: a click target 12 screen units wide
           return null;
         })}
         {Object.entries(s.points).map(([id, p]) => (
