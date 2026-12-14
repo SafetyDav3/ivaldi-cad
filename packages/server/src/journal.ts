@@ -231,9 +231,9 @@ function lockJournal(file: string): () => void {
     try { fs.closeSync(fs.openSync(lock, "wx")); return () => fs.rmSync(lock, { force: true }); } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
     }
-    try { if (Date.now() - fs.statSync(lock).mtimeMs > 10000) fs.rmSync(lock, { force: true }); } catch { /* gone already */ }
-    if (Date.now() - t0 > 30000) throw new Error(`The journal ${file} stayed locked for 30 seconds.`);
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    try { if (Date.now() - fs.statSync(lock).mtimeMs > 10000) fs.rmSync(lock, { force: true }); } catch { /* gone already */ } // CAD: a lock left more than 10 s ago is stale
+    if (Date.now() - t0 > 30000) throw new Error(`The journal ${file} stayed locked for 30 seconds.`); // CAD: give up on the lock after 30 s
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5); // CAD: wait 5 ms between tries on a 4-byte shared cell
   }
 }
 
