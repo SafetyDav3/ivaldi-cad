@@ -8,6 +8,7 @@ import { lockWords, LOCK_KINDS, type LockKind } from "@gerarden-cad/core/sketch"
 
 interface Solved { status: string; message: string; loose: string[]; fights: string[] }
 const NO_SOLVER = "The app could not get an answer from its server. Try again.";
+const HIT = 12; // CAD: a click target 12 screen units wide
 const q = (n: number) => Math.round(n * 1e4) / 1e4;
 
 /** A new sketch's name: Sketch 1, Sketch 2 and on, the first not in use. */
@@ -144,8 +145,8 @@ function SketchCard({ s, onPut, onTakeOut }: { s: DrawnSketch; onPut: (was: Draw
           return <circle key={id} class={`${cls} round`} fill="none" cx={X(c[0])} cy={Y(c[1])} r={i.d / 2} />;
         })}
         {sizing && Object.entries(s.items).map(([id, i]) => {
-          if ("line" in i) return <line key={"h" + id} class="hit" data-item={id} stroke="transparent" stroke-width={12 * ratio} pointer-events="stroke" x1={X(s.points[i.line[0]]![0])} y1={Y(s.points[i.line[0]]![1])} x2={X(s.points[i.line[1]]![0])} y2={Y(s.points[i.line[1]]![1])} onClick={() => pick(id)} />; // CAD: a click target 12 screen units wide
-          if ("circle" in i) { const c = s.points[i.circle]!; return <circle key={"h" + id} class="hit" data-item={id} fill="none" stroke="transparent" stroke-width={12 * ratio} pointer-events="stroke" cx={X(c[0])} cy={Y(c[1])} r={i.d / 2} onClick={() => pick(id)} />; } // CAD: a click target 12 screen units wide
+          if ("line" in i) return <line key={"h" + id} class="hit" data-item={id} stroke="transparent" stroke-width={HIT * ratio} pointer-events="stroke" x1={X(s.points[i.line[0]]![0])} y1={Y(s.points[i.line[0]]![1])} x2={X(s.points[i.line[1]]![0])} y2={Y(s.points[i.line[1]]![1])} onClick={() => pick(id)} />;
+          if ("circle" in i) { const c = s.points[i.circle]!; return <circle key={"h" + id} class="hit" data-item={id} fill="none" stroke="transparent" stroke-width={HIT * ratio} pointer-events="stroke" cx={X(c[0])} cy={Y(c[1])} r={i.d / 2} onClick={() => pick(id)} />; }
           return null;
         })}
         {Object.entries(s.points).map(([id, p]) => (
