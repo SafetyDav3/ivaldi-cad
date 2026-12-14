@@ -2,7 +2,7 @@
 // LGPL-2.1+, a separate WASM library) is the engine behind it; nothing outside this file knows that, so it can be swapped.
 // A sketch goes in, a solved copy comes out with what is loose and which locks fight. The sketch given is never changed.
 import { init_planegcs_module, GcsWrapper, SolveStatus, type SketchPrimitive } from "@salusoft89/planegcs";
-import { isFromSketch, Refusal, sketchesOf, type DrawnSketch, type DrawnStep, type LockKind, type SketchLock } from "@gerarden-cad/core";
+import { isFromSketch, lockWords, Refusal, sketchesOf, type DrawnSketch, type DrawnStep, type LockKind, type SketchLock } from "@gerarden-cad/core";
 
 export interface SolveOptions {
   /** A point being dragged and where the pointer has it: pulled there as far as the locks allow. */
@@ -43,31 +43,6 @@ const wasm = (): Promise<ModuleType> => (loading ??= init_planegcs_module({ prin
 const CONVERGED = 1e-10;
 const MOST_STEPS = 400;
 const ARC_TURN = 2 * Math.PI;
-
-/** The lock's words, for the status line ("l1 is level"). */
-export function lockWords(k: SketchLock): string {
-  const kind = (Object.keys(k) as (LockKind | "value")[]).find((x) => x !== "value") as LockKind;
-  const v = k[kind], list = Array.isArray(v) ? v : [v], v1 = list[0], value = k.value;
-  const [a, b, c] = list;
-  switch (kind) {
-    case "horizontal": return `${v1} is level`;
-    case "vertical": return `${v1} is plumb`;
-    case "fixed": return `${v1} is fixed`;
-    case "coincident": return `${a} and ${b} are together`;
-    case "on": return `${a} is on ${b}`;
-    case "parallel": return `${a} and ${b} are parallel`;
-    case "square": return `${a} is square to ${b}`;
-    case "equal": return `${a} and ${b} are equal`;
-    case "tangent": return `${a} and ${b} are tangent`;
-    case "symmetric": return `${a} and ${b} mirror each other about ${c}`;
-    case "midpoint": return `${a} is the middle of ${b}`;
-    case "size": return `${v1} is ${value}`;
-    case "distance": return `${a} is ${value} from ${b}`;
-    case "across": return `${b} is ${value} across from ${a}`;
-    case "up": return `${b} is ${value} up from ${a}`;
-    case "angle": return `${a} is at ${value} degrees to ${b}`;
-  }
-}
 
 const lockKind = (k: SketchLock): LockKind => (Object.keys(k) as (LockKind | "value")[]).find((x) => x !== "value") as LockKind;
 
@@ -301,12 +276,12 @@ export async function solveSketch(given: DrawnSketch, opts: SolveOptions = {}): 
 /**
  * A design file's rule (sketcher spec section 5): a plate made from a sketch needs that sketch fully sized, so a loose
  * plate never reaches the laser. Core is plain and synchronous and cannot solve, so the server, the worker and the command
- * line call this before they build. Throws a Refusal naming the plate and its sketch; a sketch no plate names may stay half drawn.
+ * line call this before they build. Returns the list with each used sketch replaced by its solved points. Throws a Refusal naming the plate and its sketch; a sketch no plate names may stay half drawn.
  */
-export async function checkSketchesSized(drawn: readonly DrawnStep[] | undefined): Promise<void> {
+export async function checkSketchesSized(drawn: readonly DrawnStep[] | undefined): Promise<DrawnStep[]> {
   const list = drawn ?? [];
   const asked = list.filter(isFromSketch);
-  if (!asked.length) return;
+  if (!asked.length) return [...list];
   const sketches = new Map(sketchesOf(list).map((k) => [k.name, k] as const));
   const said = new Map<string, Awaited<ReturnType<typeof solveSketch>>>();
   for (const plate of asked) {
@@ -318,4 +293,6 @@ export async function checkSketchesSized(drawn: readonly DrawnStep[] | undefined
     const advice = r.status === "solved" ? " Size it, then make the plate." : "";
     throw new Refusal(`"${plate.name}" is made from "${sk.name}", which is not fully sized: ${r.message}${advice}`);
   }
+  // The points a plate is cut from are the solved ones, so a sketch edited by hand or by a connector cannot drift from its locks.
+  return list.map((d) => (d.kind === "sketch" && said.get((d as DrawnSketch).name)?.status === "solved" ? said.get((d as DrawnSketch).name)!.sketch : d));
 }
