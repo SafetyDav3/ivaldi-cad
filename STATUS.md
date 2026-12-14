@@ -9,7 +9,7 @@
 | Stage | Work list items | Gate | Waiting on |
 | --- | --- | --- | --- |
 | 0 Reset | this page, one coordinator, tests green on main | main green (yes, be31bf8); restore point tagged (not yet: the cloud cannot push tags) | Dave: push the tag |
-| 1 Finish the half-built (now) | RS3 (step 1: CASTER_PLATE_T in review), D3 to D6 on screen (D6 checks in review, PR 48), A1 | sketch, size, extrude and edit a plate from the timeline | nothing |
+| 1 Finish the half-built (now) | RS3 (step 1: CASTER_PLATE_T in review), D3 to D6 on screen (D6 check rows merged, PR 48), A1 | sketch, size, extrude and edit a plate from the timeline | nothing |
 | 2 Solids on screen | E1 to E3 in the app, E4, I3 | a part from scratch weighs the same as in Fusion | nothing |
 | 3 Sheet metal | F1 to F5 | Kyle bends a part from an Ivaldi flat | nothing (Dave, 14 Dec: Kyle has no bend table; F1 starts from published K-factors, editable) |
 | 4 v1 | H0, H3, A3, A4, A9 | Fusion and Ivaldi files match per type; Dave signs off | Dave: hatches, locks, shelving |
@@ -25,6 +25,6 @@
 - The rules are in `docs/HOW-WE-WORK.md` (14 Dec 2026): one merger, one PR at a time, a fresh green run on the exact head with latest main in it, no pushes while main is red, browser tests three times locally, flaky tests fixed at the root and never skipped, at most three lanes on separate files, open PRs are ready PRs. Dave never merges and is never waited on. A pull request shows its test counts (passed, failed, skipped).
 - Restore point: tag `baseline-2026-12-14` on be31bf8 (main, tests green, 14 Dec 2026). The cloud is refused tag pushes, so it waits on Dave: `git tag baseline-2026-12-14 be31bf8 && git push origin baseline-2026-12-14`.
 
-**Open pull requests** (14 Dec 2026, 13:41 run): 43 F1 bend defaults (stage 3), 44 E4 measure on screen (stage 2), 48 D6 check rows (stage 1), and this run's RS3 CASTER_PLATE_T. The reset list (12 to 28) is merged or closed.
+**Open pull requests** (14 Dec 2026): 43 F1 bend defaults (stage 3), 44 E4 measure on screen (stage 2, draft), 54 RS3 CASTER_PLATE_T (stage 1). The reset list (12 to 28) is merged or closed.
 
 **Why the reset** (14 Dec 2026): several threads each took "the next item" at once, main's tests went red in the public and private split, and fifteen pull requests piled up behind them. Five fixes were merged, the threads were stopped, and this page replaced 640 lines of dated notes, which are kept in `docs/status-history.md`.
