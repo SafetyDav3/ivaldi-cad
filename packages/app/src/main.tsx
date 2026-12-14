@@ -917,7 +917,7 @@ function StepsPanel({ s, onRollBack, onSection, onClose }: { s: { part: string; 
         </ol>}
       {s.measure && (
         <p class="measure" role="status">
-          Volume {s.measure.volume.toFixed(2)} in3, area {s.measure.area.toFixed(2)} in2, box {fraction(s.measure.box[1] - s.measure.box[0])} x {fraction(s.measure.box[3] - s.measure.box[2])} x {fraction(s.measure.box[5] - s.measure.box[4])}
+          Volume {s.measure.volume.toFixed(2)} in3, area {s.measure.area.toFixed(2)} in2, box {[0, 2, 4].map((i) => fraction((s.measure!.box[i + 1] ?? 0) - (s.measure!.box[i] ?? 0))).join(" x ")}
           <label> Cut at height <input type="number" step="0.0625" aria-label="Section height in inches" onChange={(e) => { const v = Number(e.currentTarget.value); if (e.currentTarget.value !== "" && Number.isFinite(v)) onSection(v); }} /></label>
           {s.section !== undefined && (s.section === null ? " The cut misses the part." : ` Cut face ${s.section.area.toFixed(2)} in2.`)}
         </p>)}
