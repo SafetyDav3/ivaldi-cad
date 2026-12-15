@@ -4,9 +4,9 @@ Full cited research: `docs/PLAYBOOK-research.md` (about 80 sources read, measure
 
 ## Top 10 changes, ranked
 
-1. **Harden the no-skip gate** for `todo`, `only` and `--test-skip-pattern` (Node documents that `todo` failures do not change the exit code). Not done: verify first.
+1. **Harden the no-skip gate.** Done (PR 65): `tests/no-test-gaming.test.mjs` fails on `skip`, `todo`, `only` and `--test-skip-pattern`. Still open: test files not named `.test.mjs`/`.test.ts`, removed tests, and run flags outside the scanned files.
 2. **PreToolUse hooks** blocking `--no-verify`, force push and edits to `goldens/` (a hook gave zero slips; a CLAUDE.md line held about 80%). Not done.
-3. **Terse, greppable test output** (counts, one line per failure, details to a file). Saves Claude reading cost. Not done.
+3. **Terse, greppable test output** (counts, one line per failure, details to a file). Saves Claude reading cost. Done (PR 68): run `IVALDI_TEST_BRIEF=1 npm test`; no pipe, so the exit status is kept.
 4. **PR packet lists tests added, changed and removed**, so a quietly edited assertion shows. Rule 12 exists; add the line.
 5. **Trim CLAUDE.md** to commands, hard rules and gotchas; history to docs.
 6. **Track cycle time and rework** in each retro. METR measured developers 19 percent slower while feeling 20 percent faster.
