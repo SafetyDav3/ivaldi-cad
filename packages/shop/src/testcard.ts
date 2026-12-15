@@ -1,5 +1,5 @@
-// The test bend card for Kyle (WORKLIST F1, D6): one strip to cut and bend per bend-table row, the flat DXF to cut it, and a
-// page to write down what was measured. The numbers typed back go to calibrateFromTestBend (core bend.ts), which replaces the row.
+// The test bend card for the forming shop (WORKLIST F1, D6): one strip to cut and bend per bend-table row, the flat DXF to cut it,
+// and a page for the forming shop to write down what it measured. The numbers typed back go to calibrateFromTestBend (core bend.ts), which replaces the row.
 // Each strip is bent 90 degrees at its middle, so both outside legs should come out the same.
 import PDFDocument from "pdfkit";
 import { bendDeduction, bendNote, fractionWithDecimal, type BendRow, type BendTable } from "@gerarden-cad/core";
@@ -37,9 +37,9 @@ function pdf(strips: TestStrip[], note: string): Promise<Uint8Array> {
       if (i) doc.addPage();
       doc.font("Helvetica-Bold").fontSize(16).text("TEST BEND CARD", 36, 40); // CAD: page layout, points on a letter sheet
       doc.font("Helvetica").fontSize(9).fillColor("#333").text([ // CAD: page layout, points on a letter sheet
-        "Cut each strip from the DXF with the same name. Bend it 90 degrees UP on the bend line, on the tool you would use for a real part.",
-        "Measure the two outside legs with a tape, from the outside of the bend to each end, and the inside radius if you can.",
-        "Write the numbers in the blanks. Ivaldi CAD replaces the row with what you measured (calibrateFromTestBend).",
+        "For the forming shop: we cut each strip from the DXF with the same name. Bend it 90 degrees UP on the bend line, on the tool you would use for a real part.",
+        "Measure the two outside legs, from the outside of the bend to each end, and the inside radius if you can. Or send us your own bend chart.",
+        "Write the numbers in the blanks. We load them into Ivaldi CAD (calibrateFromTestBend) or load your chart (bendTableFromChart).",
         note,
       ].join("\n"), 36, 66, { width: 540 }); // CAD: page layout, points on a letter sheet
       doc.fillColor("#000");
