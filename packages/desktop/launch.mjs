@@ -30,7 +30,7 @@ export async function launch({ port = Number(process.env.PORT ?? 5178), open = t
 
 if (process.argv[1] === import.meta.filename) {
   try {
-    const { url } = await launch({ open: process.env.IVALDI_NO_BROWSER !== "1" });
+    const { url } = await launch();
     console.log(`Ivaldi CAD is running at ${url}\nKeep this window open while you work. Close it to stop.`);
   } catch (e) { console.error(`Ivaldi CAD could not start: ${e.message}`); process.exitCode = 1; }
 }
