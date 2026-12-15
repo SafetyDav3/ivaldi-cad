@@ -12,6 +12,7 @@ const NO_SOLVER = "The app could not get an answer from its server. Try again.";
 const HIT = 12; // CAD: a click target 12 screen units wide
 const SNAP = 16; // CAD: a drawn point lands on a sixteenth of an inch
 const PAD_DRAW = 3; // CAD: inches of empty page around the drawing while a drawing tool is on
+const ARC_STEPS = 16; // CAD: places along an arc that frame it on screen
 const q = (n: number) => Math.round(n * 1e4) / 1e4;
 
 /** A new sketch's name: Sketch 1, Sketch 2 and on, the first not in use. */
@@ -76,8 +77,8 @@ function SketchCard({ s, onPut, onTakeOut }: { s: DrawnSketch; onPut: (was: Draw
     const [c, a, b] = [s.points[i.arc[0]]!, s.points[i.arc[1]]!, s.points[i.arc[2]]!];
     const r = Math.hypot(a[0] - c[0], a[1] - c[1]), ta = Math.atan2(a[1] - c[1], a[0] - c[0]);
     let span = Math.atan2(b[1] - c[1], b[0] - c[0]) - ta;
-    if (span <= 0) span += 2 * Math.PI;
-    return Array.from({ length: 17 }, (_, k): [number, number] => [c[0] + r * Math.cos(ta + (span * k) / 16), c[1] + r * Math.sin(ta + (span * k) / 16)]);
+    if (span <= 0) span += Math.PI * 2;
+    return Array.from({ length: ARC_STEPS + 1 }, (_, k): [number, number] => [c[0] + r * Math.cos(ta + (span * k) / ARC_STEPS), c[1] + r * Math.sin(ta + (span * k) / ARC_STEPS)]);
   });
   const pts = [...Object.entries(s.points).filter(([id]) => !centres.has(id)).map(([, p]) => p), ...swept];
   const circles = Object.values(s.items).flatMap((i) => ("circle" in i ? [{ c: s.points[i.circle]!, r: i.d / 2 }] : []));
