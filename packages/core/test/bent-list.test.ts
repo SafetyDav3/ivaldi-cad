@@ -25,5 +25,12 @@ test("D7: a bend that differs in way makes a second line, and non-sheet stock is
   const down = flat([{ ...tray[0]!, way: "down" }]);
   const { lines } = bentList([{ id: "a", stock: "sheet 16ga", flat: flat(tray), where: "t" }, { id: "b", stock: "sheet 16ga", flat: down, where: "t" }]);
   assert.equal(lines.length, 2);
-  assert.throws(() => bentList([{ id: "c", stock: "tube 2x2", flat: flat(tray), where: "t" }]));
+  assert.throws(() => bentList([{ id: "c", stock: "tube 2x2 16ga", flat: flat(tray), where: "t" }]), /not solid sheet stock/);
+  assert.throws(() => bentList([{ id: "m", stock: "mesh #9 1/8", flat: flat(tray), where: "t" }]), /not solid sheet stock/);
+});
+
+test("D7: the same flat size with different reliefs or bend lengths is two lines", () => {
+  const part = (n: number) => ({ id: `p${n}`, stock: "sheet 16ga", where: "t", flat: flat([{ ...tray[0]!, from: n, to: n }]) });
+  assert.equal(bentList([part(1), part(2)]).lines.length, 2);
+  assert.equal(bentList([part(1), part(1)]).lines.length, 1);
 });
