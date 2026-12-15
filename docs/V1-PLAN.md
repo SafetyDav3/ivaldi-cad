@@ -59,7 +59,7 @@ One item is one PR, about half a day. Shared files have one owner: the tool regi
 
 ## Cut from v1 (after v1, in this order)
 
-the command and connector tool and richer selectors (worklist E5, not lane item E5), sweep and loft on screen, sketch polygon and fillet on screen, timeline reorder, design file diff, hem, jog and nesting (F5), named hole sizes (needs Kyle), second shop rule set (RS4), old-job importer (A8), quoting (A10), own renderer (A12), open-source sweep (A13), lint and size gates (A14, a known quality risk, first job after v1), tablet, phone, web service, bed site, whole-room builder, accounts, pricing, surfaces, CAM, stress, Mac. The screen redesign (H0) keeps six items: top bar, tool strip, settings panel, dark mode, keys, small screen.
+the command and connector tool and richer selectors (worklist E5, not lane item E5) (Claude's call, recorded in `docs/V1.md` section 1a), sweep and loft on screen, sketch polygon and fillet on screen, timeline reorder, design file diff, hem, jog and nesting (F5), named hole sizes (needs Kyle), second shop rule set (RS4), old-job importer (A8), quoting (A10), own renderer (A12), open-source sweep (A13), lint and size gates (A14, a known quality risk, first job after v1), tablet, phone, web service, bed site, whole-room builder, accounts, pricing, surfaces, CAM, stress, Mac. The screen redesign (H0) keeps six items: top bar, tool strip, settings panel, dark mode, keys, small screen.
 
 ## Merge math
 
