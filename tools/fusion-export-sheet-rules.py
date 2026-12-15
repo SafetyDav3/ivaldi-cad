@@ -1,6 +1,10 @@
 """Dump the sheet metal rules Fusion uses (library and this design) to a chart Ivaldi CAD loads.
 
-Run inside Fusion: Utilities > Scripts and Add-ins > Scripts > "+" > pick this file > Run.
+Steps (about one minute, in Fusion with any design open):
+  1. Press Shift+S (or Utilities > Add-Ins > Scripts and Add-Ins).
+  2. On the Scripts tab click the green "+" and choose "Script or add-in from device".
+  3. Pick the folder holding this file (tools/), then select "fusion-export-sheet-rules" in the list and click Run.
+  4. Save fusion-sheet-rules.json when asked and put it in the repo at data/fusion-sheet-rules.json.
 It writes fusion-sheet-rules.json next to the file you save from the dialog, in inches, in the shape
 bendTableFromChart (packages/core/src/bend.ts) takes: { name, date, source, rows: [{ material, t, inside_r, k }] }.
 Fusion's unfold type here is Linear (a K factor), the same formula Ivaldi uses, so equal K and radius give equal flats.
