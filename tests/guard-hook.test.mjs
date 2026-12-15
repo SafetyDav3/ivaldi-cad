@@ -6,8 +6,8 @@ import path from "node:path";
 import { refuseCommand, refusePath } from "../.claude/hooks/guard.mjs";
 
 test("refuses --no-verify, commit -n and force push, allows the rest", () => {
-  for (const c of ["git commit --no-verify -m x", "git push --no-verify", "git commit -n -m x", "git push --force origin main", "git push -f", "git push origin +main"]) assert.ok(refuseCommand(c), c);
-  for (const c of ["git commit -m 'fix no-verify docs'", "git push --force-with-lease origin claude/x", "git push -u origin claude/x", "git status", "npm test", "git commit -m x && git push"]) assert.equal(refuseCommand(c), null, c);
+  for (const c of ["git commit --no-verify -m x", "git push --no-verify", "git commit -n -m x", "git push --force origin main", "git push -f", "git push origin +main", "git -C /r commit -n -m x", "git commit -nm x", "git -C /r push --force origin main", "git push -fu origin main", "printf x > goldens/bed.json", "sed -i s/a/b/ goldens/a.json", "cp /tmp/x goldens/a.json"]) assert.ok(refuseCommand(c), c);
+  for (const c of ["git commit -m 'fix no-verify docs'", "git push --force-with-lease origin claude/x", "git push -u origin claude/x", "git status", "npm test", "git commit -m x && git push", "git commit -m \"document --no-verify usage\"", "cat goldens/bed.json", "echo x > goldens/KNOWN-DIFFERENCES.md"]) assert.equal(refuseCommand(c), null, c);
 });
 
 test("refuses edits to golden files except KNOWN-DIFFERENCES.md", () => {
