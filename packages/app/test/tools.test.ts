@@ -1,10 +1,11 @@
 // Lane A1: the toolbar is built from one registry; every tool names a real group and ids are unique, so adding a tool never edits a panel.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 
 // node cannot load .tsx, so bundle the registry the way the app build does.
-const out = await esbuild.build({ entryPoints: [new URL("../src/panels/tools.tsx", import.meta.url).pathname], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", jsxImportSource: "preact" });
+const out = await esbuild.build({ entryPoints: [fileURLToPath(new URL("../src/panels/tools.tsx", import.meta.url))], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", jsxImportSource: "preact" });
 const { GROUPS, TOOLS } = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles![0]!.text).toString("base64"));
 
 test("every tool sits in a known group and has a unique id", () => {
