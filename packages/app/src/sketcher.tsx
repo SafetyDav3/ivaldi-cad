@@ -68,7 +68,17 @@ function SketchCard({ s, onPut, onTakeOut }: { s: DrawnSketch; onPut: (was: Draw
     return () => { live = false; };
   }, [key]);
 
-  const pts = Object.values(s.points);
+  // An arc's centre can be far from the arc, so the view frames the arc itself (its ends and 16 places along its sweep), not its centre.
+  const centres = new Set(Object.values(s.items).flatMap((i) => ("arc" in i ? [i.arc[0]] : [])));
+  const swept = Object.values(s.items).flatMap((i) => {
+    if (!("arc" in i)) return [];
+    const [c, a, b] = i.arc.map((id) => s.points[id]!) as [number, number][];
+    const r = Math.hypot(a[0] - c[0], a[1] - c[1]), ta = Math.atan2(a[1] - c[1], a[0] - c[0]);
+    let span = Math.atan2(b[1] - c[1], b[0] - c[0]) - ta;
+    if (span <= 0) span += 2 * Math.PI;
+    return Array.from({ length: 17 }, (_, k): [number, number] => [c[0] + r * Math.cos(ta + (span * k) / 16), c[1] + r * Math.sin(ta + (span * k) / 16)]);
+  });
+  const pts = [...Object.entries(s.points).filter(([id]) => !centres.has(id)).map(([, p]) => p), ...swept];
   const circles = Object.values(s.items).flatMap((i) => ("circle" in i ? [{ c: s.points[i.circle]!, r: i.d / 2 }] : []));
   const xs = [...pts.map((p) => p[0]), ...circles.flatMap(({ c, r }) => [c[0] - r, c[0] + r])], ys = [...pts.map((p) => p[1]), ...circles.flatMap(({ c, r }) => [c[1] - r, c[1] + r])];
   const pad = tool ? PAD_DRAW : 0.6, x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
