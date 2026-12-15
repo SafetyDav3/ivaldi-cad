@@ -83,3 +83,7 @@ export function calibrateFromTestBend(row: BendRow, bend: TestBend, today: strin
   const k = checkK((ba / rad(angle) - r) / row.t, `Test bend on ${row.material} ${row.t}`);
   return Object.freeze({ material: row.material, t: row.t, inside_r: r, k, source: `test bend, ${today}` });
 }
+
+/** The line every flat pattern, DXF and test card carries until a bend is calibrated: where its numbers came from and that they are not the shop's. */
+export const bendNote = (t: Pick<BendTable, "name" | "date" | "status">, calibrated = false): string =>
+  calibrated ? `Bend table "${t.name}", ${t.date}: calibrated from a test bend.` : `Bend table "${t.name}", ${t.date}: ${t.status}, published numbers, not calibrated. Check the first part against a test bend.`;
