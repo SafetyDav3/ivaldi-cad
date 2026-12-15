@@ -141,3 +141,8 @@ test("review round 5: a plate too narrow for a full flange, or for a partial one
   refused(() => sheetGeom(row, { w: 12, h: 0.2 }, [F("bottom", { from: 1, to: 1 }), F("top")]), /need a plate over/);
   sheetGeom(row, { w: 12, h: 0.5 }, [F("bottom", { from: 1, to: 1 }), F("top")]);
 });
+
+test("review round 6: a full flange needs only its setback across the plate", () => {
+  sheetGeom(row, { w: 12, h: 0.15 }, [F("bottom")]); // setback 0.1196, no reliefs
+  refused(() => sheetGeom(row, { w: 12, h: 0.1 }, [F("bottom")]), /need a plate over/);
+});
