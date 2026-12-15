@@ -16,7 +16,8 @@ async function listen(port) {
   try { const server = await start(port); return { server, url: `http://127.0.0.1:${server.address().port}` }; } catch (e) {
     if (e?.code !== "EADDRINUSE") throw e;
     const url = `http://127.0.0.1:${port}`;
-    const page = await fetch(url).then((r) => r.text(), () => "");
+    // one 3 second deadline covers the headers and the body, so a program that never finishes answering cannot hang the launcher
+    const page = await fetch(url, { signal: AbortSignal.timeout(3000) }).then((r) => r.text()).catch(() => "");
     if (!page.includes("Ivaldi CAD")) throw new Error(`Port ${port} is in use by another program. Set PORT in .env to a free port and try again.`);
     return { server: null, url };
   }
@@ -25,8 +26,9 @@ async function listen(port) {
 const opener = (url) => process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
 
 /** { server, url }; server is null when Ivaldi CAD was already running there (the browser is pointed at it). */
-export async function launch({ port = Number(process.env.PORT ?? 5178), open = true } = {}) {
-  if (!fs.existsSync(path.join(ROOT, "packages/app/dist/index.html"))) { console.log("First start: building the app (about a minute)..."); await buildApp(); }
+export async function launch({ port = Number(process.env.PORT ?? 5178), open = true, rebuild = false } = {}) {
+  // rebuild: a new start must not serve an older build left in dist after the source changed
+  if (rebuild || !fs.existsSync(path.join(ROOT, "packages/app/dist/index.html"))) { console.log("Building the app (up to a minute the first time)..."); await buildApp(); }
   const { server, url } = await listen(port);
   if (open) { const [cmd, args] = opener(url); spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => console.log(`Open ${url} in your browser.`)).unref(); }
   return { server, url };
@@ -34,7 +36,7 @@ export async function launch({ port = Number(process.env.PORT ?? 5178), open = t
 
 if (process.argv[1] === import.meta.filename) {
   try {
-    const { server, url } = await launch();
+    const { server, url } = await launch({ rebuild: true });
     console.log(server ? `Ivaldi CAD is running at ${url}\nKeep this window open while you work. Close it to stop.` : `Ivaldi CAD is already running at ${url}. Opened it; this window can close.`);
   } catch (e) { console.error(`Ivaldi CAD could not start: ${e.message}`); process.exitCode = 1; }
 }
