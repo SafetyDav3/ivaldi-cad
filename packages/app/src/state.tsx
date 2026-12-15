@@ -227,9 +227,11 @@ export function useApp() {
   const [building, setBuilding] = useState(false);
   // The timeline's end marker (D6): the piece as it was after this many drawn steps. Screen only: it is never saved, and an
   // edit to the drawn steps or another design puts it back at the end.
-  const [marker, setMarker] = useState<number | null>(null);
+  // The marker belongs to the draft and design it was set on, so an edit puts it back at once; an effect that reset it ran up to a second late on a busy PC and wiped a marker picked just after an edit.
+  const [markerAt, setMarkerAt] = useState<{ m: number; draft: unknown; pick: number } | null>(null);
+  const marker = markerAt && markerAt.draft === drawnDraft && markerAt.pick === pick ? markerAt.m : null;
+  const setMarker = (m: number | null) => setMarkerAt(m === null ? null : { m, draft: drawnDraft, pick });
   const rolled = marker !== null && marker < drawn.length ? marker : undefined;
-  useEffect(() => { setMarker(null); }, [pick, drawnDraft]);
   const [preview, setPreview] = useState<DrawnExtrude | DrawnRevolve | null>(null);
   const modelled = useSolids(shownDesign as { drawn?: unknown[] } | undefined, rolled, preview);
   const [workerErr, setWorkerErr] = useState("");
