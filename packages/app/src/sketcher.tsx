@@ -76,8 +76,9 @@ function SketchCard({ s, onPut, onTakeOut }: { s: DrawnSketch; onPut: (was: Draw
 
   /** The pointer's place in the sketch's inches. */
   const at = (e: MouseEvent | PointerEvent): [number, number] => {
-    const r = svg.current!.getBoundingClientRect();
-    return [x0 + ((e.clientX - r.left) / r.width) * w, y1 - ((e.clientY - r.top) / r.height) * h];
+    // Through the svg's own transform: the drawing is centred with margins when the panel and the sketch differ in shape.
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.current!.getScreenCTM()!.inverse());
+    return [x0 + p.x, y1 - p.y];
   };
   // One solve at a time while dragging: the last place the pointer reached is asked for when the one before is back.
   const pull = async (d: NonNullable<typeof drag.current>, last: [number, number]) => {
@@ -121,12 +122,11 @@ function SketchCard({ s, onPut, onTakeOut }: { s: DrawnSketch; onPut: (was: Draw
     return ids.length === 2 && a!.startsWith("p") && b!.startsWith("p") ? Math.hypot(s.points[a!]![0] - s.points[b!]![0], s.points[a!]![1] - s.points[b!]![1]) : null;
   };
   // The Line and Rectangle tools (D2): two clicks, on a point already there or on the page (snapped to a sixteenth of an inch).
-  const where = (a: At) => (typeof a === "string" ? s.points[a]! : a);
   const draw = (a: At) => {
     if (start === null) { setStart(a); return; }
     const from = start;
     setStart(null);
-    put(() => (tool === "line" ? drawLine(s, from, a) : rectangle(s, where(from), where(a))).sketch);
+    put(() => (tool === "line" ? drawLine(s, from, a) : rectangle(s, from, a)).sketch);
   };
   const pick = (id: string) => {
     if (tool) { draw(id); return; }
@@ -166,7 +166,7 @@ function SketchCard({ s, onPut, onTakeOut }: { s: DrawnSketch; onPut: (was: Draw
         {Object.entries(s.points).map(([id, p]) => (
           <circle key={id} class={loose.has(id) ? "pt loose" : "pt"} data-point={id} data-x={q(p[0])} data-y={q(p[1])} cx={X(p[0])} cy={Y(p[1])} r={dot}
             tabIndex={0} aria-label={`Point ${id} at ${q(p[0])}, ${q(p[1])}`}
-            onPointerDown={(e) => { (e.target as Element).setPointerCapture(e.pointerId); drag.current = { point: id, busy: false, last: null }; e.preventDefault(); }}
+            onPointerDown={(e) => { if (tool) return; (e.target as Element).setPointerCapture(e.pointerId); drag.current = { point: id, busy: false, last: null }; e.preventDefault(); }}
             onPointerMove={(e) => { if (drag.current?.point === id) void pull(drag.current, at(e)); }}
             onPointerUp={() => { drag.current = null; }} onClick={() => pick(id)} onKeyDown={(e) => { if (e.key === "Enter") pick(id); }} />
         ))}
