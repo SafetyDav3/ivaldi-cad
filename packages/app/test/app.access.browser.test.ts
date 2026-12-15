@@ -1268,5 +1268,9 @@ test("Sketcher: the Line and Rectangle tools draw from two clicks", async () => 
   await view.click({ position: { x: 8, y: 8 } });
   await view.click({ position: { x: 60, y: 50 } });
   await p.getByLabel("Sketch 1: 8 points, 9 lines, arcs and circles").waitFor();
+  await sk.getByRole("button", { name: "Circle", exact: true }).click();
+  await view.click({ position: { x: 20, y: 200 } });
+  await view.click({ position: { x: 50, y: 200 } });
+  await p.getByLabel("Sketch 1: 9 points, 10 lines, arcs and circles").waitFor();
   await p.close();
 });
