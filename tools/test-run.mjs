@@ -58,7 +58,7 @@ export function tally(outputs, files) {
   };
 }
 
-/** Seconds one test file takes on a CI runner (tools/test-weights.json, measured from CI run 49416847196, 14 Dec 2026); a file not listed counts as UNKNOWN_WEIGHT. */
+/** Seconds one test file takes on a CI runner (tools/test-weights.json, mean of CI runs 49416847196 and 49425996553, 14 Dec 2026; heavy Blender files vary 2x between runs); a file not listed counts as UNKNOWN_WEIGHT. */
 export const UNKNOWN_WEIGHT = 3;
 
 /**
@@ -77,4 +77,17 @@ export function shardFiles(files, index, count, weights, reserve = 60) {
     load[k] += w(f);
   }
   return bins[index - 1].sort();
+}
+
+/**
+ * A spec run cut down to what a lane must read (IVALDI_TEST_BRIEF=1): the counts, each failed or skipped test, and
+ * the failing-tests section without its stack frames. A passing test costs no line. The full output is kept in a file.
+ */
+export function brief(stdout) {
+  let failing = false;
+  return stdout.split("\n").filter((l) => {
+    if (/^✖ failing tests:/.test(l)) failing = true;
+    if (/^\s+at /.test(l)) return false;
+    return failing || /^\s*[✖﹣]/.test(l) || /^ℹ (tests|pass|fail|cancelled|skipped|todo) /.test(l);
+  }).join("\n") + "\n";
 }
