@@ -62,7 +62,9 @@ export function sheetGeom(row: BendRow, plate: Plate, flanges: readonly Flange[]
     for (const [end, v] of [["from", from], ["to", to]] as const) if (v > 0 && v < rel) throw new Refusal(`${who} stops ${v} in short at its "${end}" end, which is less than the ${+rel.toFixed(4)} in bend relief that needs: stop 0 or at least ${+rel.toFixed(4)} in short.`); // CAD: geometry index and bound arithmetic, no shop numbers
     const grow = height - deduction;
     if (!(grow > 0)) throw new Refusal(`${who} is ${height} in high but its bend uses ${+deduction.toFixed(4)} in of it, so the flat would not reach past the plate's edge: make it taller.`); // CAD: geometry index and bound arithmetic, no shop numbers
-    if ((from > 0 || to > 0) && setback + rel >= (f.edge === "bottom" || f.edge === "top" ? plate.h : plate.w)) throw new Refusal(`${who} stops short, and its bend relief reaches ${+(setback + rel).toFixed(4)} in into a plate only ${f.edge === "bottom" || f.edge === "top" ? plate.h : plate.w} in across: make the flange full length or the plate wider.`); // CAD: geometry index and bound arithmetic, no shop numbers
+    // A relief is a setback and a relief deep; under half the plate across keeps the slots of opposite edges apart.
+    const across = f.edge === "bottom" || f.edge === "top" ? plate.h : plate.w;
+    if ((from > 0 || to > 0) && 2 * (setback + rel) >= across) throw new Refusal(`${who} stops short, and its bend relief reaches ${+(setback + rel).toFixed(4)} in into a plate only ${across} in across: the plate must be over ${+(2 * (setback + rel)).toFixed(4)} in across, or the flange full length.`); // CAD: geometry index and bound arithmetic, no shop numbers
     return { flange: f, a: from, b: len - to, setback, allowance, deduction, grow, d: setback - allowance / 2, relief: from > 0 || to > 0 };
   });
   // A corner where two flanges both run to it gets a round relief where their bend lines cross; each flange then starts
@@ -92,7 +94,13 @@ export function sheetGeom(row: BendRow, plate: Plate, flanges: readonly Flange[]
     (q as { a: number }).a = reach(q, p);
     corners.push({ after: e, cs: p.d, cn: -q.d }); // centre in the next edge's frame
   });
-  for (const g of out) if (!(g.b - g.a > 0)) throw new Refusal(`The ${g.flange.edge} flange has nothing left between its corner reliefs.`);
+  // Each corner relief takes a radius off the flange's bend line at that end; the line must have length left.
+  for (const g of out) {
+    const i = EDGES.indexOf(g.flange.edge);
+    const cs = corners.find((c) => c.after === EDGES[(i + 3) % 4]), ce = corners.find((c) => c.after === g.flange.edge); // CAD: geometry index and bound arithmetic, no shop numbers
+    const lo = cs ? cs.cs + rr : g.a, hi = ce ? edgeLength(plate, g.flange.edge) + ce.cn - rr : g.b;
+    if (!(g.b - g.a > 0) || !(hi - lo > 0)) throw new Refusal(`The ${g.flange.edge} flange has nothing left between its corner reliefs: the edge is too short for them.`);
+  }
   return { row, plate, flanges: out, corners };
 }
 
@@ -110,7 +118,8 @@ export function foldedBox(g: SheetGeom): SheetBox {
     // The material's far side along n: the outer arc's reach (no material at the virtual sharp) or the leg's end, whichever is out further.
     const nmax = Math.max(-f.setback + rr * Math.sin(Math.min(A, Math.PI / 2)), dn, dn + tn, f.relief ? 0 : -Infinity); // a flange that stops short leaves plain edge at n = 0
     const [x, y] = edgePoint(g.plate, f.flange.edge, 0, nmax);
-    if (f.flange.edge === "bottom") b[2] = y; else if (f.flange.edge === "top") b[3] = y; else if (f.flange.edge === "left") b[0] = x; else b[1] = x; // CAD: geometry index and bound arithmetic, no shop numbers
+    const ninw = Math.min(dn, dn + tn); // the leg's far end, which a steep flange folds back across the plate
+    if (f.flange.edge === "bottom") { b[2] = y; b[3] = Math.max(b[3]!, -ninw); } else if (f.flange.edge === "top") { b[3] = y; b[2] = Math.min(b[2]!, h + ninw); } else if (f.flange.edge === "left") { b[0] = x; b[1] = Math.max(b[1]!, -ninw); } else { b[1] = x; b[0] = Math.min(b[0]!, w + ninw); } // CAD: geometry index and bound arithmetic, no shop numbers
     for (const z0 of [dz, dz + tz]) {
       const z = up ? z0 : t - z0; // down flanges are the same shape mirrored about the plate's mid-plane
       b[4] = Math.min(b[4]!, z); b[5] = Math.max(b[5]!, z); // CAD: geometry index and bound arithmetic, no shop numbers

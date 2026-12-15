@@ -119,3 +119,11 @@ test("review round 2: refusals for crossing reliefs, thin plates, short growth, 
   const partial = foldedBox(sheetGeom(row, plate, [F("bottom", { angle: 135, height: 2, from: 1, to: 1 })]));
   near(partial[2]!, 0);
 });
+
+test("review round 3: opposite reliefs, arcs that cross, and a steep flange's far end", () => {
+  refused(() => sheetGeom(row, { w: 12, h: 0.3 }, [F("bottom", { from: 1, to: 1 }), F("top", { from: 1, to: 1 })]), /must be over/);
+  sheetGeom(row, { w: 12, h: 0.4 }, [F("bottom", { from: 1, to: 1 }), F("top", { from: 1, to: 1 })]);
+  refused(() => sheetGeom(row, { w: 0.33, h: 6 }, [F("bottom"), F("right"), F("left")]), /too short for them/);
+  const box = foldedBox(sheetGeom(row, plate, [F("bottom", { angle: 135, height: 20 })]));
+  near(box[3]!, 20 * Math.cos(Math.PI / 4) , 0.1); // leg end folds back past the top edge, about 14.14 in
+});
