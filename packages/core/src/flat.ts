@@ -53,6 +53,12 @@ export function flatPattern(g: SheetGeom, id = "flat"): FlatPattern {
   const mv = (q: P2): P2 => [q[0] - x0, q[1] - y0];
   const outer = segs.map((s): Seg => (s.kind === "line" ? line(mv(s.a), mv(s.b)) : { ...s, a: mv(s.a), b: mv(s.b), c: mv(s.c) }));
   const outline: Outline = { id, source: "flat pattern", w: x1 - x0, h: y1 - y0, outer, holes: [] };
-  const bends = g.flanges.map((f): BendLine => ({ edge: f.flange.edge, a: mv(edgePoint(p, f.flange.edge, f.a, -f.d)), b: mv(edgePoint(p, f.flange.edge, f.b, -f.d)), angle: f.flange.angle, way: f.flange.way }));
+  // A bend line ends where it meets a corner relief: the neutral line runs through the circle's centre, so one radius in.
+  const rr = row.inside_r + row.t;
+  const bends = g.flanges.map((f): BendLine => {
+    const e = f.flange.edge, cs = g.corners.find((c) => c.after === EDGES[(EDGES.indexOf(e) + 3) % 4]), ce = g.corners.find((c) => c.after === e); // CAD: geometry index and bound arithmetic, no shop numbers
+    const a = cs ? cs.cs + rr : f.a, b = ce ? edgeLength(p, e) + ce.cn - rr : f.b;
+    return { edge: e, a: mv(edgePoint(p, e, a, -f.d)), b: mv(edgePoint(p, e, b, -f.d)), angle: f.flange.angle, way: f.flange.way };
+  });
   return { outline, bends, w: outline.w, h: outline.h, area: outlineArea(outline) };
 }

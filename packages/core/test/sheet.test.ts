@@ -94,7 +94,9 @@ test("review: unequal angles put both corner-relief ends on the circle, and a st
   const sw = ((Math.atan2(arc.b[1] - arc.c[1], arc.b[0] - arc.c[0]) - t0) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
   const a = arc.ccw ? sw : sw - 2 * Math.PI, mid = [arc.c[0] + 0.1196 * Math.cos(t0 + a / 2), arc.c[1] + 0.1196 * Math.sin(t0 + a / 2)];
   const chord = [(arc.a[0] + arc.b[0]) / 2, (arc.a[1] + arc.b[1]) / 2];
-  assert.ok(Math.hypot(mid[0]! - arc.c[0], mid[1]! - arc.c[1]) > 0 && Math.hypot(mid[0]! - chord[0]!, mid[1]! - chord[1]!) > 0.05, "a bulge, not a flat chord");
+  const cornerPt = [12, GROW]; // the plate's lower right corner in the flat's frame
+  const dist = (q: readonly number[]) => Math.hypot(q[0]! - cornerPt[0]!, q[1]! - cornerPt[1]!);
+  assert.ok(dist(mid) > dist(chord), "the arc bulges away from the corner it cuts");
 });
 
 test("review: a flange past 90 degrees does not count the virtual sharp in its box, and a short stop beside a full flange is refused", () => {
@@ -102,4 +104,18 @@ test("review: a flange past 90 degrees does not count the virtual sharp in its b
   near(box[2]!, 0.1196 * Math.tan(Math.PI * 67.5 / 180) - 0.1196, 1e-4); // arc reach: rr less the setback, in from the edge
   refused(() => sheetGeom(row, plate, [F("bottom", { to: 0.0598 }), F("right")]), /stops 0\.0598 in short of a corner/);
   sheetGeom(row, plate, [F("bottom", { to: 0.5 }), F("right")]); // far enough: fine
+});
+
+test("review round 2: refusals for crossing reliefs, thin plates, short growth, non-finite plates; bend lines stop at the relief", () => {
+  refused(() => sheetGeom(row, plate, [F("bottom", { to: 0.0598 }), F("right", { from: 0.0598 })]), /reliefs would cross/);
+  sheetGeom(row, plate, [F("bottom", { to: 1 }), F("right", { from: 1 })]);
+  refused(() => sheetGeom(row, { w: 12, h: 0.1 }, [F("bottom", { from: 1, to: 1 })]), /only 0\.1 in across/);
+  refused(() => sheetGeom(row, plate, [F("bottom", { height: 0.3, angle: 135 })]), /would not reach past/);
+  refused(() => sheetGeom(row, { w: Infinity, h: 6 }, []), /must be a number/);
+  const f = flatPattern(sheetGeom(row, plate, [F("bottom"), F("right")]));
+  const b = f.bends[0]!; // the bottom bend ends one relief radius from the circle's centre along its own line
+  const d = 0.1196 - 0.131506 / 2;
+  near(f.bends[0]!.b[0], 12 - d - 0.1196, 1e-4); near(b.a[0], 0, 1e-9);
+  const partial = foldedBox(sheetGeom(row, plate, [F("bottom", { angle: 135, height: 2, from: 1, to: 1 })]));
+  near(partial[2]!, 0);
 });

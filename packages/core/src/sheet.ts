@@ -43,7 +43,7 @@ const fin = (x: unknown, what: string): number => { if (typeof x !== "number" ||
 
 /** Works out every flange of a plate, or refuses in plain words. */
 export function sheetGeom(row: BendRow, plate: Plate, flanges: readonly Flange[]): SheetGeom {
-  if (!(plate.w > 0 && plate.h > 0)) throw new Refusal("A plate with flanges needs a width and a height above 0.");
+  if (!(fin(plate.w, "The plate's width") > 0 && fin(plate.h, "The plate's height") > 0)) throw new Refusal("A plate with flanges needs a width and a height above 0.");
   const rel = row.t; // bend relief width: the thickness, the usual practice
   const seen = new Set<Edge>();
   const raw = flanges.map((f) => {
@@ -60,7 +60,10 @@ export function sheetGeom(row: BendRow, plate: Plate, flanges: readonly Flange[]
     const len = edgeLength(plate, f.edge);
     if (from < 0 || to < 0 || from + to >= len) throw new Refusal(`${who} would be shorter than 0: it stops ${from} and ${to} in short of an edge ${len} in long.`);
     for (const [end, v] of [["from", from], ["to", to]] as const) if (v > 0 && v < rel) throw new Refusal(`${who} stops ${v} in short at its "${end}" end, which is less than the ${+rel.toFixed(4)} in bend relief that needs: stop 0 or at least ${+rel.toFixed(4)} in short.`); // CAD: geometry index and bound arithmetic, no shop numbers
-    return { flange: f, a: from, b: len - to, setback, allowance, deduction, grow: height - deduction, d: setback - allowance / 2, relief: from > 0 || to > 0 };
+    const grow = height - deduction;
+    if (!(grow > 0)) throw new Refusal(`${who} is ${height} in high but its bend uses ${+deduction.toFixed(4)} in of it, so the flat would not reach past the plate's edge: make it taller.`); // CAD: geometry index and bound arithmetic, no shop numbers
+    if ((from > 0 || to > 0) && setback + rel >= (f.edge === "bottom" || f.edge === "top" ? plate.h : plate.w)) throw new Refusal(`${who} stops short, and its bend relief reaches ${+(setback + rel).toFixed(4)} in into a plate only ${f.edge === "bottom" || f.edge === "top" ? plate.h : plate.w} in across: make the flange full length or the plate wider.`); // CAD: geometry index and bound arithmetic, no shop numbers
+    return { flange: f, a: from, b: len - to, setback, allowance, deduction, grow, d: setback - allowance / 2, relief: from > 0 || to > 0 };
   });
   // A corner where two flanges both run to it gets a round relief where their bend lines cross; each flange then starts
   // beyond the relief's far edge. shortcut: round relief only, the other corner kinds (square, tear, closed) come later.
@@ -69,6 +72,8 @@ export function sheetGeom(row: BendRow, plate: Plate, flanges: readonly Flange[]
     const p = raw.find((g) => g.flange.edge === e), q = raw.find((g) => g.flange.edge === EDGES[(i + 1) % 4]); // CAD: geometry index and bound arithmetic, no shop numbers
     if (!p || !q) return;
     const pShort = L(e) - p.b, qShort = q.a;
+    // Both stop short of the same corner: their relief slots must not cross (each slot is one relief wide, a setback and a relief deep).
+    if (pShort > 0 && qShort > 0 && pShort - rel < q.setback + rel && qShort - rel < p.setback + rel) throw new Refusal(`The ${e} and ${q.flange.edge} flanges both stop short of their shared corner (${+pShort.toFixed(4)} and ${+qShort.toFixed(4)} in) and their bend reliefs would cross: stop one of them further back, or run one to the corner.`); // CAD: geometry index and bound arithmetic, no shop numbers
     for (const [stop, run, short, name] of [[p, q, pShort, "end"], [q, p, qShort, "start"]] as const) {
       if (short > 0 && (name === "end" ? q.a === 0 : p.b === L(e)) && short < run.setback + rel) {
         throw new Refusal(`The ${stop.flange.edge} flange stops ${+short.toFixed(4)} in short of a corner where the ${run.flange.edge} flange runs full, but that bend starts ${+run.setback.toFixed(4)} in in and needs ${+rel.toFixed(4)} in relief: stop at least ${+(run.setback + rel).toFixed(4)} in short.`); // CAD: geometry index and bound arithmetic, no shop numbers
@@ -103,7 +108,7 @@ export function foldedBox(g: SheetGeom): SheetBox {
     const dn = Math.cos(A) * H, dz = Math.sin(A) * H;
     const tn = -Math.sin(A) * t, tz = Math.cos(A) * t;
     // The material's far side along n: the outer arc's reach (no material at the virtual sharp) or the leg's end, whichever is out further.
-    const nmax = Math.max(-f.setback + rr * Math.sin(Math.min(A, Math.PI / 2)), dn, dn + tn);
+    const nmax = Math.max(-f.setback + rr * Math.sin(Math.min(A, Math.PI / 2)), dn, dn + tn, f.relief ? 0 : -Infinity); // a flange that stops short leaves plain edge at n = 0
     const [x, y] = edgePoint(g.plate, f.flange.edge, 0, nmax);
     if (f.flange.edge === "bottom") b[2] = y; else if (f.flange.edge === "top") b[3] = y; else if (f.flange.edge === "left") b[0] = x; else b[1] = x; // CAD: geometry index and bound arithmetic, no shop numbers
     for (const z0 of [dz, dz + tz]) {
