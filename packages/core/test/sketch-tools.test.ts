@@ -37,7 +37,7 @@ test("rectangle: a corner given as a point id stays that point, so the two stay 
   const r = T.rectangle(one, "p1", [6, 4]);
   assert.deepEqual(r.sketch.points["p1"], [0, 0]);
   assert.equal(Object.keys(r.sketch.points).length, 5, "p1 and p2 from the line plus three new corners, not four");
-  const lines = Object.values(r.sketch.items).filter((i) => "line" in i).map((i) => ("line" in i ? i.line : []));
+  const lines = Object.values(r.sketch.items).filter((i) => "line" in i).map((i): readonly string[] => ("line" in i ? i.line : []));
   assert.ok(lines.some((l) => l.includes("p1")), "a side of the rectangle uses p1");
 });
 
