@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { DrawnSketch } from "@gerarden-cad/core/sketch";
 import { newSketch, rectangle, circle as drawCircle, arcThrough, line as drawLine, addLock, removeLock, type At } from "@gerarden-cad/core/sketch-tools";
 import { lockWords, LOCK_KINDS, type LockKind } from "@gerarden-cad/core/sketch";
+type P2 = Exclude<At, string>; // a place on the page, in inches
 
 interface Solved { status: string; message: string; loose: string[]; fights: string[] }
 const NO_SOLVER = "The app could not get an answer from its server. Try again.";
@@ -52,7 +53,7 @@ function SketchCard({ s, onPut, onTakeOut }: { s: DrawnSketch; onPut: (was: Draw
   const [sizing, setSizing] = useState(false);
   const [tool, setTool] = useState<"" | "line" | "rectangle" | "circle" | "arc">("");
   const [start, setStart] = useState<At | null>(null);
-  const [mid, setMid] = useState<[number, number] | null>(null);
+  const [mid, setMid] = useState<P2 | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [sizeVal, setSizeVal] = useState("");
   const [kind, setKind] = useState<LockKind>("horizontal");
@@ -72,7 +73,7 @@ function SketchCard({ s, onPut, onTakeOut }: { s: DrawnSketch; onPut: (was: Draw
   const centres = new Set(Object.values(s.items).flatMap((i) => ("arc" in i ? [i.arc[0]] : [])));
   const swept = Object.values(s.items).flatMap((i) => {
     if (!("arc" in i)) return [];
-    const [c, a, b] = i.arc.map((id) => s.points[id]!) as [number, number][];
+    const [c, a, b] = [s.points[i.arc[0]]!, s.points[i.arc[1]]!, s.points[i.arc[2]]!];
     const r = Math.hypot(a[0] - c[0], a[1] - c[1]), ta = Math.atan2(a[1] - c[1], a[0] - c[0]);
     let span = Math.atan2(b[1] - c[1], b[0] - c[0]) - ta;
     if (span <= 0) span += 2 * Math.PI;
