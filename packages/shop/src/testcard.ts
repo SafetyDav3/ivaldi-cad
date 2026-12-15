@@ -2,7 +2,7 @@
 // page to write down what was measured. The numbers typed back go to calibrateFromTestBend (core bend.ts), which replaces the row.
 // Each strip is bent 90 degrees at its middle, so both outside legs should come out the same.
 import PDFDocument from "pdfkit";
-import { bendDeduction, bendNote, type BendRow, type BendTable } from "@gerarden-cad/core";
+import { bendDeduction, bendNote, fractionWithDecimal, type BendRow, type BendTable } from "@gerarden-cad/core";
 import { profile, dxfText, type Profile } from "./dxf.ts";
 
 export const STRIP_LENGTH = 6; // CAD: a 6 in strip, long enough to hold in the brake and read with a tape
@@ -11,15 +11,16 @@ export const STRIP_WIDTH = 2; // CAD: a 2 in wide strip, wide enough for the ben
 export interface TestStrip { row: BendRow; flat: number; width: number; /** Each outside leg the published numbers predict, 90 degrees at the middle. */ predictedLeg: number; dxfName: string; dxf: string }
 export interface TestCard { strips: TestStrip[]; pdf: Uint8Array }
 
-const inch = (x: number) => `${+x.toFixed(4)}`; // CAD: page layout, points on a letter sheet
+const fromTest = (r: BendRow) => !!r.source?.startsWith("test bend");
 
 /** The strip and its DXF for one row: a plain rectangle on layer 0 and its one bend line, UP 90, across the middle on layer BEND. */
-function strip(row: BendRow, note: string): TestStrip {
+function strip(row: BendRow, table: BendTable): TestStrip {
+  const note = bendNote(table, fromTest(row));
   const pr: Profile = profile({ w: STRIP_LENGTH, h: STRIP_WIDTH, r: 0, holes: [], notches: [] });
   const marked: Profile = { ...pr, marks: [{ a: [0, -STRIP_WIDTH / 2], b: [0, STRIP_WIDTH / 2], label: "UP 90" }] };
   return {
     row, flat: STRIP_LENGTH, width: STRIP_WIDTH, predictedLeg: (STRIP_LENGTH + bendDeduction(row, 90)) / 2,
-    dxfName: `Test bend ${row.material} ${inch(row.t)} - ${STRIP_LENGTH} x ${STRIP_WIDTH} - QTY 1.dxf`,
+    dxfName: `Test bend ${row.material} ${row.t} - ${STRIP_LENGTH} x ${STRIP_WIDTH} - QTY 1.dxf`,
     dxf: dxfText(marked, `Ivaldi CAD test bend. ${note}`),
   };
 }
@@ -46,7 +47,7 @@ function pdf(strips: TestStrip[], note: string): Promise<Uint8Array> {
       for (const [h, w] of cols) { doc.font("Helvetica-Bold").fontSize(7.5).text(h, x + 2, 138, { width: w - 4 }); x += w; } // CAD: page layout, points on a letter sheet
     }
     const y = 160 + (i % 6) * 84; // CAD: page layout, points on a letter sheet
-    const vals = [s.row.material, `${inch(s.row.t)} in`, `${s.flat} x ${s.width}`, `${s.flat / 2} in`, `${inch(s.predictedLeg)} in`, "", "", "", ""];
+    const vals = [s.row.material, `${fractionWithDecimal(s.row.t)} in`, `${s.flat} x ${s.width}`, `${fractionWithDecimal(s.flat / 2)} in`, `${fractionWithDecimal(s.predictedLeg)} in`, "", "", "", ""];
     let x = 36; // CAD: page layout, points on a letter sheet
     cols.forEach(([, w], c) => {
       doc.lineWidth(0.6).strokeColor("#888").rect(x, y, w, 76).stroke(); // CAD: page layout, points on a letter sheet
@@ -63,7 +64,9 @@ function pdf(strips: TestStrip[], note: string): Promise<Uint8Array> {
 
 /** The card and the strips for every row of a bend table (or only the rows given). */
 export async function testBendCard(table: BendTable, rows: readonly BendRow[] = table.rows): Promise<TestCard> {
-  const note = bendNote(table);
-  const strips = rows.map((r) => strip(r, note));
+  const strips = rows.map((r) => strip(r, table));
+  const done = rows.filter(fromTest).map((r) => `${r.material} ${fractionWithDecimal(r.t)}`);
+  // Published rows keep the warning; rows already worked from a test bend are named, so a mixed card is not mislabelled.
+  const note = done.length === 0 ? bendNote(table) : done.length === rows.length ? bendNote(table, true) : `${bendNote(table)} Calibrated from a test bend: ${done.join(", ")}.`;
   return { strips, pdf: await pdf(strips, note) };
 }

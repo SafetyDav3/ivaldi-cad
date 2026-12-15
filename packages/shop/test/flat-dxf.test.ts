@@ -12,7 +12,8 @@ const entities = (txt: string, layer: string) => txt.split("\r\n").reduce<string
 
 test("bend lines go on layer BEND with UP or DOWN and the angle, never on the cut layer", () => {
   const f = flat([{ edge: "bottom", height: 2, angle: 90, way: "up" }, { edge: "top", height: 1, angle: 45, way: "down" }]);
-  const txt = dxfText(flatProfile(f), "test");
+  const txt = dxfText(flatProfile(f, bendNote(table)), "test");
+  assert.match(txt, /999\r\ntest .*not calibrated/); // every flat DXF carries the note
   assert.deepEqual(entities(txt, "BEND").sort(), ["LINE", "LINE", "TEXT", "TEXT"]);
   assert.ok(txt.includes("\r\nUP 90\r\n") && txt.includes("\r\nDOWN 45\r\n"));
   const cut = entities(txt, "0");
@@ -22,7 +23,7 @@ test("bend lines go on layer BEND with UP or DOWN and the angle, never on the cu
 test("a tall flat is turned with its bend lines, so each line stays on its bend", () => {
   const f = flat([{ edge: "left", height: 2, angle: 90, way: "up" }]); // 12 x 6 plate, flange on a short side: flat is wide, not tall
   const tall = flatPattern(sheetGeom(row, { w: 6, h: 12 }, [{ edge: "left", height: 2, angle: 90, way: "up" }]));
-  const pr = flatProfile(tall);
+  const pr = flatProfile(tall, bendNote(table));
   assert.equal(pr.plate!.turned, true);
   const m = pr.marks![0]!;
   assert.ok(Math.abs(m.a[0] - m.b[0]) > 11 || Math.abs(m.a[1] - m.b[1]) > 11, "the line runs the long way");
