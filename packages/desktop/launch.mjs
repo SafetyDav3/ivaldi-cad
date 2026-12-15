@@ -8,29 +8,33 @@ import { buildApp } from "../app/build.mjs";
 import { start } from "../server/src/server.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
-const TRIES = 10;
+// The same .env that npm run app reads (IVALDI_DATA, IVALDI_BACKUP, PORT); a value already in the environment wins.
+try { process.loadEnvFile(path.join(ROOT, ".env")); } catch (e) { if (e?.code !== "ENOENT") throw e; }
 
-/** The first free port from `port` up, so a second copy, or something else on 5178, does not stop the app opening. */
+/** Starts the server, or, if Ivaldi CAD already runs on that port, says so: two copies must never share the data folder. */
 async function listen(port) {
-  for (let p = port; p < port + TRIES; p++) {
-    try { return { server: await start(p), port: p }; } catch (e) { if (e?.code !== "EADDRINUSE") throw e; }
+  try { const server = await start(port); return { server, url: `http://127.0.0.1:${server.address().port}` }; } catch (e) {
+    if (e?.code !== "EADDRINUSE") throw e;
+    const url = `http://127.0.0.1:${port}`;
+    const page = await fetch(url).then((r) => r.text(), () => "");
+    if (!page.includes("Ivaldi CAD")) throw new Error(`Port ${port} is in use by another program. Set PORT in .env to a free port and try again.`);
+    return { server: null, url };
   }
-  throw new Error(`Ports ${port} to ${port + TRIES - 1} are all in use. Close the other Ivaldi CAD window and try again.`);
 }
 
 const opener = (url) => process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
 
+/** { server, url }; server is null when Ivaldi CAD was already running there (the browser is pointed at it). */
 export async function launch({ port = Number(process.env.PORT ?? 5178), open = true } = {}) {
   if (!fs.existsSync(path.join(ROOT, "packages/app/dist/index.html"))) { console.log("First start: building the app (about a minute)..."); await buildApp(); }
-  const { server, port: got } = await listen(port);
-  const url = `http://127.0.0.1:${got}`;
+  const { server, url } = await listen(port);
   if (open) { const [cmd, args] = opener(url); spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => console.log(`Open ${url} in your browser.`)).unref(); }
   return { server, url };
 }
 
 if (process.argv[1] === import.meta.filename) {
   try {
-    const { url } = await launch();
-    console.log(`Ivaldi CAD is running at ${url}\nKeep this window open while you work. Close it to stop.`);
+    const { server, url } = await launch();
+    console.log(server ? `Ivaldi CAD is running at ${url}\nKeep this window open while you work. Close it to stop.` : `Ivaldi CAD is already running at ${url}. Opened it; this window can close.`);
   } catch (e) { console.error(`Ivaldi CAD could not start: ${e.message}`); process.exitCode = 1; }
 }
