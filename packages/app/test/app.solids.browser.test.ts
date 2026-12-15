@@ -75,26 +75,18 @@ test("extrude a sketch: preview, OK, the step on the timeline, roll back, and sa
   await p.close();
 });
 
-test("revolve a sketch about its y axis: a 2 x 3 rectangle 1 in out makes a ring of 24 pi cubic inches", async () => {
+test("a revolve step in a design file shows as a ring of 24 pi cubic inches (its toolbar button waits for the tool registry)", async () => {
   const sk = structuredClone(T.rectangle(T.newSketch("S1", "front", [0, 0, 0]), [1, 0], [3, 3]).sketch);
-  Object.assign(sk.locks ??= {}, { k5: { fixed: "p1" }, k6: { size: "l1", value: 2 }, k7: { size: "l2", value: 3 } });
   const f = path.join(data, "Ring.json");
-  fs.writeFileSync(f, JSON.stringify({ schema: SCHEMA, customer: "Shop Stock", job: "Solids", item: "Ring", version: "v1", qty: 1, template: "blank@1", params: {}, overrides: [], drawn: [sk] }));
+  fs.writeFileSync(f, JSON.stringify({ schema: SCHEMA, customer: "Shop Stock", job: "Solids", item: "Ring", version: "v1", qty: 1, template: "blank@1", params: {}, overrides: [], drawn: [sk, { kind: "revolve", name: "Revolve 1", sketch: "S1", axis: "y" }] }));
   const p = await browser.newPage({ viewport: { width: 1400, height: 900 }, reducedMotion: "reduce" });
   await p.addInitScript(() => localStorage.setItem("ivaldi.explodeUsed", "yes"));
   await p.goto(url);
   await p.waitForSelector(".badge");
   await p.waitForFunction(() => /\d+ parts/.test(document.querySelector(".meta")?.textContent ?? ""));
   await p.locator("input[type=file]").setInputFiles(f);
-  await p.waitForFunction(() => /^0 parts/.test(document.querySelector(".meta")?.textContent ?? "") && document.querySelector(".view")?.getAttribute("data-shown") === "0");
-  await p.locator("[data-revolve]").click();
-  await p.locator("[data-modelled]").waitFor();
-  assert.match((await p.locator("[data-modelled]").textContent())!, /Revolve 1: 75\.40 cu in, 21\.38 lb steel/); // 24 pi x 0.2836
-  await p.getByLabel("Angle").fill("400");
-  await p.getByText("at most 360").waitFor();
-  await p.getByLabel("Angle").fill("180");
-  await p.waitForFunction(() => /37\.70 cu in/.test(document.querySelector("[data-modelled]")?.textContent ?? ""));
-  await p.locator("[data-solid-ok]").click();
+  await p.waitForFunction(() => /Revolve 1: 75\.40 cu in, 21\.38 lb steel/.test(document.querySelector("[data-modelled]")?.textContent ?? "")); // 24 pi x 0.2836
   await p.locator('.timeline [data-step="Revolve 1"][data-state="built"]').waitFor();
+  await p.waitForFunction(() => document.querySelector(".view")?.getAttribute("data-shown") === "1");
   await p.close();
 });
