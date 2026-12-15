@@ -121,10 +121,10 @@ test("review round 2: refusals for crossing reliefs, thin plates, short growth, 
 });
 
 test("review round 3: opposite reliefs, arcs that cross, and a steep flange's far end", () => {
-  refused(() => sheetGeom(row, { w: 12, h: 0.3 }, [F("bottom", { from: 1, to: 1 }), F("top", { from: 1, to: 1 })]), /would meet across/);
+  refused(() => sheetGeom(row, { w: 12, h: 0.3 }, [F("bottom", { from: 1, to: 1 }), F("top", { from: 1, to: 1 })]), /need a plate over/);
   sheetGeom(row, { w: 12, h: 0.3 }, [F("bottom", { from: 1, to: 1 })]); // one slot alone fits
   sheetGeom(row, { w: 12, h: 0.5 }, [F("bottom", { from: 1, to: 1 }), F("top", { from: 1, to: 1 })]);
-  refused(() => sheetGeom(row, { w: 0.33, h: 6 }, [F("bottom"), F("right"), F("left")]), /too short for them/);
+  refused(() => sheetGeom(row, { w: 0.33, h: 6 }, [F("bottom"), F("right"), F("left")]), /need a plate over|too short for them/);
   const box = foldedBox(sheetGeom(row, plate, [F("bottom", { angle: 135, height: 20 })]));
   near(box[3]!, 20 * Math.cos(Math.PI / 4) , 0.1); // leg end folds back past the top edge, about 14.14 in
 });
@@ -134,4 +134,10 @@ test("review round 4: the box keeps a steep flange's far end whatever the flange
   const b = foldedBox(sheetGeom(row, plate, [F("top"), F("bottom", { angle: 135, height: 20 })]));
   assert.deepEqual(a, b);
   assert.ok(a[3]! > 14);
+});
+
+test("review round 5: a plate too narrow for a full flange, or for a partial one beside a full opposite", () => {
+  refused(() => sheetGeom(row, { w: 12, h: 0.05 }, [F("bottom")]), /need a plate over/);
+  refused(() => sheetGeom(row, { w: 12, h: 0.2 }, [F("bottom", { from: 1, to: 1 }), F("top")]), /need a plate over/);
+  sheetGeom(row, { w: 12, h: 0.5 }, [F("bottom", { from: 1, to: 1 }), F("top")]);
 });

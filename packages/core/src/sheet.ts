@@ -69,11 +69,11 @@ export function sheetGeom(row: BendRow, plate: Plate, flanges: readonly Flange[]
   // A corner where two flanges both run to it gets a round relief where their bend lines cross; each flange then starts
   // beyond the relief's far edge. shortcut: round relief only, the other corner kinds (square, tear, closed) come later.
   const L = (e: Edge) => edgeLength(plate, e);
-  // Slots on opposite edges are each a setback and a relief deep; together they must fit across the plate.
-  for (const [e1, e2] of [["bottom", "top"], ["left", "right"]] as const) {
-    const x = raw.find((g) => g.flange.edge === e1 && g.relief), y = raw.find((g) => g.flange.edge === e2 && g.relief);
-    const across = e1 === "bottom" ? plate.h : plate.w;
-    if (x && y && x.setback + y.setback + 2 * rel >= across) throw new Refusal(`The ${e1} and ${e2} flanges both stop short and their bend reliefs would meet across a plate ${across} in across: run one of them full length or widen the plate.`);
+  // Across the plate, each flange's bend needs its setback and a relief's width, and so does the opposite flange's: a plate narrower than both would leave a bend off the stock or a relief through the opposite bend.
+  for (const g of raw) {
+    const e = g.flange.edge, o = raw.find((x) => x.flange.edge === EDGES[(EDGES.indexOf(e) + 2) % 4]); // CAD: geometry index and bound arithmetic, no shop numbers
+    const across = e === "bottom" || e === "top" ? plate.h : plate.w;
+    if (g.setback + (o ? o.setback + rel : 0) + rel >= across) throw new Refusal(`The ${e} flange${o ? ` and the ${o.flange.edge} flange` : ""} need a plate over ${+(g.setback + (o ? o.setback + rel : 0) + rel).toFixed(4)} in across for their bends and reliefs, and this one is ${across} in.`); // CAD: geometry index and bound arithmetic, no shop numbers
   }
   EDGES.forEach((e, i) => {
     const p = raw.find((g) => g.flange.edge === e), q = raw.find((g) => g.flange.edge === EDGES[(i + 1) % 4]); // CAD: geometry index and bound arithmetic, no shop numbers
