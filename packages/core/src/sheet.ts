@@ -62,14 +62,19 @@ export function sheetGeom(row: BendRow, plate: Plate, flanges: readonly Flange[]
     for (const [end, v] of [["from", from], ["to", to]] as const) if (v > 0 && v < rel) throw new Refusal(`${who} stops ${v} in short at its "${end}" end, which is less than the ${+rel.toFixed(4)} in bend relief that needs: stop 0 or at least ${+rel.toFixed(4)} in short.`); // CAD: geometry index and bound arithmetic, no shop numbers
     const grow = height - deduction;
     if (!(grow > 0)) throw new Refusal(`${who} is ${height} in high but its bend uses ${+deduction.toFixed(4)} in of it, so the flat would not reach past the plate's edge: make it taller.`); // CAD: geometry index and bound arithmetic, no shop numbers
-    // A relief is a setback and a relief deep; under half the plate across keeps the slots of opposite edges apart.
     const across = f.edge === "bottom" || f.edge === "top" ? plate.h : plate.w;
-    if ((from > 0 || to > 0) && 2 * (setback + rel) >= across) throw new Refusal(`${who} stops short, and its bend relief reaches ${+(setback + rel).toFixed(4)} in into a plate only ${across} in across: the plate must be over ${+(2 * (setback + rel)).toFixed(4)} in across, or the flange full length.`); // CAD: geometry index and bound arithmetic, no shop numbers
+    if ((from > 0 || to > 0) && setback + rel >= across) throw new Refusal(`${who} stops short, and its bend relief reaches ${+(setback + rel).toFixed(4)} in into a plate only ${across} in across: make the flange full length or the plate wider.`); // CAD: geometry index and bound arithmetic, no shop numbers
     return { flange: f, a: from, b: len - to, setback, allowance, deduction, grow, d: setback - allowance / 2, relief: from > 0 || to > 0 };
   });
   // A corner where two flanges both run to it gets a round relief where their bend lines cross; each flange then starts
   // beyond the relief's far edge. shortcut: round relief only, the other corner kinds (square, tear, closed) come later.
   const L = (e: Edge) => edgeLength(plate, e);
+  // Slots on opposite edges are each a setback and a relief deep; together they must fit across the plate.
+  for (const [e1, e2] of [["bottom", "top"], ["left", "right"]] as const) {
+    const x = raw.find((g) => g.flange.edge === e1 && g.relief), y = raw.find((g) => g.flange.edge === e2 && g.relief);
+    const across = e1 === "bottom" ? plate.h : plate.w;
+    if (x && y && x.setback + y.setback + 2 * rel >= across) throw new Refusal(`The ${e1} and ${e2} flanges both stop short and their bend reliefs would meet across a plate ${across} in across: run one of them full length or widen the plate.`);
+  }
   EDGES.forEach((e, i) => {
     const p = raw.find((g) => g.flange.edge === e), q = raw.find((g) => g.flange.edge === EDGES[(i + 1) % 4]); // CAD: geometry index and bound arithmetic, no shop numbers
     if (!p || !q) return;
@@ -109,7 +114,8 @@ const rad = (d: number) => (d * Math.PI) / 180;
 /** The folded part's outer box (x0 x1 y0 y1 z0 z1, plate frame, base z 0 to t): the plate and every flange's leg. */
 export function foldedBox(g: SheetGeom): SheetBox {
   const { w, h } = g.plate, t = g.row.t, rr = g.row.inside_r + t;
-  const b = [0, w, 0, h, 0, t] as number[];
+  const side = [0, w, 0, h]; // x0 x1 y0 y1: a flanged edge's own side comes from its bend, then every leg's far end widens it
+  const far = [Infinity, -Infinity, Infinity, -Infinity], z = [0, t];
   for (const f of g.flanges) {
     const A = rad(f.flange.angle), H = f.flange.height, up = f.flange.way === "up";
     // In the (n, z) plane: the leg runs out at angle A from the plate; its inside normal turns with it.
@@ -117,13 +123,15 @@ export function foldedBox(g: SheetGeom): SheetBox {
     const tn = -Math.sin(A) * t, tz = Math.cos(A) * t;
     // The material's far side along n: the outer arc's reach (no material at the virtual sharp) or the leg's end, whichever is out further.
     const nmax = Math.max(-f.setback + rr * Math.sin(Math.min(A, Math.PI / 2)), dn, dn + tn, f.relief ? 0 : -Infinity); // a flange that stops short leaves plain edge at n = 0
-    const [x, y] = edgePoint(g.plate, f.flange.edge, 0, nmax);
     const ninw = Math.min(dn, dn + tn); // the leg's far end, which a steep flange folds back across the plate
-    if (f.flange.edge === "bottom") { b[2] = y; b[3] = Math.max(b[3]!, -ninw); } else if (f.flange.edge === "top") { b[3] = y; b[2] = Math.min(b[2]!, h + ninw); } else if (f.flange.edge === "left") { b[0] = x; b[1] = Math.max(b[1]!, -ninw); } else { b[1] = x; b[0] = Math.min(b[0]!, w + ninw); } // CAD: geometry index and bound arithmetic, no shop numbers
-    for (const z0 of [dz, dz + tz]) {
-      const z = up ? z0 : t - z0; // down flanges are the same shape mirrored about the plate's mid-plane
-      b[4] = Math.min(b[4]!, z); b[5] = Math.max(b[5]!, z); // CAD: geometry index and bound arithmetic, no shop numbers
+    const [x, y] = edgePoint(g.plate, f.flange.edge, 0, nmax), [fx, fy] = edgePoint(g.plate, f.flange.edge, 0, ninw);
+    switch (f.flange.edge) {
+      case "bottom": side[2] = y; far[3] = Math.max(far[3]!, fy); break; // CAD: geometry index and bound arithmetic, no shop numbers
+      case "top": side[3] = y; far[2] = Math.min(far[2]!, fy); break; // CAD: geometry index and bound arithmetic, no shop numbers
+      case "left": side[0] = x; far[1] = Math.max(far[1]!, fx); break;
+      case "right": side[1] = x; far[0] = Math.min(far[0]!, fx); break;
     }
+    for (const z0 of [dz, dz + tz]) { const zz = up ? z0 : t - z0; z[0] = Math.min(z[0]!, zz); z[1] = Math.max(z[1]!, zz); } // down flanges are the same shape mirrored about the plate's mid-plane
   }
-  return b as unknown as SheetBox;
+  return [Math.min(side[0]!, far[0]!), Math.max(side[1]!, far[1]!), Math.min(side[2]!, far[2]!), Math.max(side[3]!, far[3]!), z[0]!, z[1]!] as SheetBox; // CAD: geometry index and bound arithmetic, no shop numbers
 }
