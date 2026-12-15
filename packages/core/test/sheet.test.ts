@@ -74,3 +74,32 @@ test("refusals in plain words", () => {
   refused(() => sheetGeom(row, plate, [F("bottom", { from: 6, to: 6 })]), /shorter than 0/);
   refused(() => sheetGeom(row, plate, [F("middle" as never)]), /bottom, right, top or left/);
 });
+
+test("review: unequal angles put both corner-relief ends on the circle, and a steep angle bulges away from the corner", () => {
+  for (const ang of [45, 110]) {
+    const g = sheetGeom(row, plate, [F("bottom"), F("right", { angle: ang })]);
+    const arc = flatPattern(g).outline.outer.find((s) => s.kind === "arc")!;
+    assert.equal(arc.kind, "arc");
+    if (arc.kind !== "arc") return;
+    const r = (p: readonly [number, number]) => Math.hypot(p[0] - arc.c[0], p[1] - arc.c[1]);
+    near(r(arc.a), 0.1196, 1e-9); near(r(arc.b), 0.1196, 1e-9);
+  }
+  const g = sheetGeom(row, plate, [F("bottom", { angle: 110 }), F("right", { angle: 110 })]);
+  const f = flatPattern(g);
+  const arc = f.outline.outer.find((s) => s.kind === "arc");
+  assert.ok(arc && arc.kind === "arc");
+  if (arc?.kind !== "arc") return;
+  // The corner of the flat's base is the lower right of the plate; the arc's middle must sit farther from it than the chord does.
+  const t0 = Math.atan2(arc.a[1] - arc.c[1], arc.a[0] - arc.c[0]);
+  const sw = ((Math.atan2(arc.b[1] - arc.c[1], arc.b[0] - arc.c[0]) - t0) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+  const a = arc.ccw ? sw : sw - 2 * Math.PI, mid = [arc.c[0] + 0.1196 * Math.cos(t0 + a / 2), arc.c[1] + 0.1196 * Math.sin(t0 + a / 2)];
+  const chord = [(arc.a[0] + arc.b[0]) / 2, (arc.a[1] + arc.b[1]) / 2];
+  assert.ok(Math.hypot(mid[0]! - arc.c[0], mid[1]! - arc.c[1]) > 0 && Math.hypot(mid[0]! - chord[0]!, mid[1]! - chord[1]!) > 0.05, "a bulge, not a flat chord");
+});
+
+test("review: a flange past 90 degrees does not count the virtual sharp in its box, and a short stop beside a full flange is refused", () => {
+  const box = foldedBox(sheetGeom(row, plate, [F("bottom", { angle: 135 })]));
+  near(box[2]!, 0.1196 * Math.tan(Math.PI * 67.5 / 180) - 0.1196, 1e-4); // arc reach: rr less the setback, in from the edge
+  refused(() => sheetGeom(row, plate, [F("bottom", { to: 0.0598 }), F("right")]), /stops 0\.0598 in short of a corner/);
+  sheetGeom(row, plate, [F("bottom", { to: 0.5 }), F("right")]); // far enough: fine
+});

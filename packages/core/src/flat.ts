@@ -14,14 +14,14 @@ export function flatPattern(g: SheetGeom, id = "flat"): FlatPattern {
   const rel = row.t; // bend relief width, as in sheet.ts
   const by = new Map(g.flanges.map((f) => [f.flange.edge, f]));
   const at = (e: Edge) => (s: number, n: number): P2 => edgePoint(p, e, s, n);
-  const pts: (P2 | { arc: [P2, P2, P2] })[] = []; // points in order; an arc entry runs from its first point to its second about its third
+  const pts: (P2 | { arc: [P2, P2, P2, P2] })[] = []; // points in order; an arc entry runs from its first point to its second about its third, round the corner it cuts (fourth)
   EDGES.forEach((e, i) => {
     const P = at(e), L = edgeLength(p, e), f = by.get(e);
     const prev = EDGES[(i + 3) % 4]!; // CAD: modular edge index (four edges) and a one-millionth-inch join tolerance
     const cornerStart = g.corners.find((c) => c.after === prev), cornerEnd = g.corners.find((c) => c.after === e);
     if (!f) { pts.push(P(0, 0)); return; }
     const depth = f.setback + rel; // a relief reaches one relief width past where the bend starts
-    if (cornerStart) pts.push({ arc: [at(prev)(by.get(prev)!.b, 0), P(f.a, 0), P(cornerStart.cs, cornerStart.cn)] }); // round the corner relief, arriving from the previous flange
+    if (cornerStart) pts.push({ arc: [at(prev)(by.get(prev)!.b, 0), P(f.a, 0), P(cornerStart.cs, cornerStart.cn), P(0, 0)] }); // round the corner relief, arriving from the previous flange
     else if (f.a > 0) pts.push(P(0, 0), P(f.a - rel, 0), P(f.a - rel, -depth), P(f.a, -depth), P(f.a, 0));
     else pts.push(P(0, 0));
     pts.push(P(f.a, f.grow), P(f.b, f.grow));
@@ -30,17 +30,20 @@ export function flatPattern(g: SheetGeom, id = "flat"): FlatPattern {
     else pts.push(P(L, 0));
   });
   // Walk the points into segments, closing the loop.
-  const flat: ({ p: P2 } | { arc: [P2, P2, P2] })[] = pts.map((x) => ("arc" in x ? x : { p: x }));
+  const flat: ({ p: P2 } | { arc: [P2, P2, P2, P2] })[] = pts.map((x) => ("arc" in x ? x : { p: x }));
   const segs: Seg[] = [];
   let cur: P2 | undefined; let first: P2 | undefined;
   const go = (to: P2) => { if (cur) { if (Math.hypot(cur[0] - to[0], cur[1] - to[1]) > 1e-12) segs.push(line(cur, to)); } else first = to; cur = to; }; // CAD: modular edge index (four edges) and a one-millionth-inch join tolerance
   for (const x of flat) {
     if ("p" in x) { go(x.p); continue; }
-    const [a, b, c] = x.arc;
+    const [a, b, c, corner] = x.arc;
     go(a);
     const ta = Math.atan2(a[1] - c[1], a[0] - c[0]), tb = Math.atan2(b[1] - c[1], b[0] - c[0]);
-    const ccw = (((tb - ta) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) > Math.PI; // the way round that bulges into the plate, away from the corner
-    segs.push({ kind: "arc", a, b, c, ccw: !ccw });
+    // Take the way round that bulges into the plate, away from the corner the relief cuts.
+    const r = Math.hypot(a[0] - c[0], a[1] - c[1]);
+    const sw = (((tb - ta) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    const far = (ang: number) => Math.hypot(c[0] + r * Math.cos(ang) - corner[0], c[1] + r * Math.sin(ang) - corner[1]);
+    segs.push({ kind: "arc", a, b, c, ccw: far(ta + sw / 2) > far(ta - (2 * Math.PI - sw) / 2) });
     cur = b;
   }
   if (cur && first) go(first);

@@ -64,15 +64,27 @@ export function sheetGeom(row: BendRow, plate: Plate, flanges: readonly Flange[]
   });
   // A corner where two flanges both run to it gets a round relief where their bend lines cross; each flange then starts
   // beyond the relief's far edge. shortcut: round relief only, the other corner kinds (square, tear, closed) come later.
+  const L = (e: Edge) => edgeLength(plate, e);
+  EDGES.forEach((e, i) => {
+    const p = raw.find((g) => g.flange.edge === e), q = raw.find((g) => g.flange.edge === EDGES[(i + 1) % 4]); // CAD: geometry index and bound arithmetic, no shop numbers
+    if (!p || !q) return;
+    const pShort = L(e) - p.b, qShort = q.a;
+    for (const [stop, run, short, name] of [[p, q, pShort, "end"], [q, p, qShort, "start"]] as const) {
+      if (short > 0 && (name === "end" ? q.a === 0 : p.b === L(e)) && short < run.setback + rel) {
+        throw new Refusal(`The ${stop.flange.edge} flange stops ${+short.toFixed(4)} in short of a corner where the ${run.flange.edge} flange runs full, but that bend starts ${+run.setback.toFixed(4)} in in and needs ${+rel.toFixed(4)} in relief: stop at least ${+(run.setback + rel).toFixed(4)} in short.`); // CAD: geometry index and bound arithmetic, no shop numbers
+      }
+    }
+  });
   const rr = row.inside_r + row.t, out = raw.map((g) => ({ ...g }));
   const corners: Corner[] = [];
   const by = new Map(out.map((g) => [g.flange.edge, g]));
   EDGES.forEach((e, i) => {
     const p = by.get(e), q = by.get(EDGES[(i + 1) % 4]!); // CAD: geometry index and bound arithmetic, no shop numbers
     if (!p || !q || p.b !== edgeLength(plate, e) || q.a !== 0) return;
+    // Along edge x's line, back from the corner to where the relief circle meets it: the other flange's d plus the chord.
     const reach = (x: FlangeGeom, y: FlangeGeom) => { const c = rr * rr - x.d * x.d; if (c <= 0) throw new Refusal("A corner relief does not fit this bend; add a row with a smaller radius."); return y.d + Math.sqrt(c); };
-    (p as { b: number }).b = edgeLength(plate, e) - reach(q, p);
-    (q as { a: number }).a = reach(p, q);
+    (p as { b: number }).b = edgeLength(plate, e) - reach(p, q); // the circle meets each edge line at the other flange's d plus a chord
+    (q as { a: number }).a = reach(q, p);
     corners.push({ after: e, cs: p.d, cn: -q.d }); // centre in the next edge's frame
   });
   for (const g of out) if (!(g.b - g.a > 0)) throw new Refusal(`The ${g.flange.edge} flange has nothing left between its corner reliefs.`);
@@ -83,17 +95,20 @@ const rad = (d: number) => (d * Math.PI) / 180;
 
 /** The folded part's outer box (x0 x1 y0 y1 z0 z1, plate frame, base z 0 to t): the plate and every flange's leg. */
 export function foldedBox(g: SheetGeom): SheetBox {
-  const { w, h } = g.plate, t = g.row.t;
-  let b = [0, w, 0, h, 0, t] as number[];
+  const { w, h } = g.plate, t = g.row.t, rr = g.row.inside_r + t;
+  const b = [0, w, 0, h, 0, t] as number[];
   for (const f of g.flanges) {
     const A = rad(f.flange.angle), H = f.flange.height, up = f.flange.way === "up";
-    // Leg direction (out along the edge's outward normal, then raised by the angle) and the inside normal of the leg, in the (n, z) plane.
+    // In the (n, z) plane: the leg runs out at angle A from the plate; its inside normal turns with it.
     const dn = Math.cos(A) * H, dz = Math.sin(A) * H;
     const tn = -Math.sin(A) * t, tz = Math.cos(A) * t;
-    for (const s of [f.a, f.b]) for (const [n, z0] of [[0, 0], [dn, dz], [dn + tn, dz + tz]] as const) {
-      const [x, y] = edgePoint(g.plate, f.flange.edge, s, n);
+    // The material's far side along n: the outer arc's reach (no material at the virtual sharp) or the leg's end, whichever is out further.
+    const nmax = Math.max(-f.setback + rr * Math.sin(Math.min(A, Math.PI / 2)), dn, dn + tn);
+    const [x, y] = edgePoint(g.plate, f.flange.edge, 0, nmax);
+    if (f.flange.edge === "bottom") b[2] = y; else if (f.flange.edge === "top") b[3] = y; else if (f.flange.edge === "left") b[0] = x; else b[1] = x; // CAD: geometry index and bound arithmetic, no shop numbers
+    for (const z0 of [dz, dz + tz]) {
       const z = up ? z0 : t - z0; // down flanges are the same shape mirrored about the plate's mid-plane
-      b = [Math.min(b[0]!, x), Math.max(b[1]!, x), Math.min(b[2]!, y), Math.max(b[3]!, y), Math.min(b[4]!, z), Math.max(b[5]!, z)]; // CAD: geometry index and bound arithmetic, no shop numbers
+      b[4] = Math.min(b[4]!, z); b[5] = Math.max(b[5]!, z); // CAD: geometry index and bound arithmetic, no shop numbers
     }
   }
   return b as unknown as SheetBox;
