@@ -6,8 +6,8 @@ Status file for this lane (15 Dec 2026, from the V1 plan). Only this lane writes
 
 | Item | PR | State | Note |
 | --- | --- | --- | --- |
-| A1 split main.tsx into panels, one registry line per tool | | waiting on the sketch tools PR | main.tsx is 1085 lines |
-| A2 split style.css, add these lane files | | in progress | |
-| A3 split the slowest test files, weigh the shards | | not started | |
+| LA1 split main.tsx into panels, one registry line per tool | | waiting on the sketch tools PR | main.tsx is 1085 lines |
+| LA2 split style.css, add these lane files | | in progress | |
+| LA3 split the slowest test files, weigh the shards | | not started | |
 
-Update the row in the same PR that changes it.
+Item ids here are V1-plan ids with an L in front (LA1 is V1-PLAN item A1), so they never match a WORKLIST.md id. Update the row in the same PR that changes it.
