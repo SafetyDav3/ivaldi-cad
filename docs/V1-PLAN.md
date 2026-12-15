@@ -16,7 +16,7 @@ Three assumptions: (1) main stays green, at most one red-main day, and CI falls 
 
 ## Decision (Dave, 15 Dec 2026, card tap)
 
-Hatches (A3), locks (A3), shelving (A4) and the platform bed drawing set (A9) are cut to v1.1 if Dave's answers are not in by Thu 17 Dec. If they are cut, lane E pauses after E7 on 18 Dec and wakes only for E19, the final golden run (23 to 24 Dec).
+Hatches (E8 to E10), locks (E11 to E13), shelving (E14 to E16) and the platform bed drawing set (E17 to E18; worklist A3, A4, A9) are cut to v1.1 if Dave's answers are not in by Thu 17 Dec. If they are cut, lane E pauses after E7 on 18 Dec and wakes only for E19, the final golden run (23 to 24 Dec). While E is paused, any PR in any lane that lowers a count in a pinned file must lower the pin in `tests/rules-hardcoded.counts.json` in the same commit (the test requires it); rising counts need no pin edit. E only resolves conflicts on that file.
 
 ## Critical path
 
@@ -53,13 +53,13 @@ One item is one PR, about half a day. Shared files have one owner: the tool regi
 | Tue 15 Dec | Kyle | Hold the brake Mon 21 Dec for one test bend per material and thickness. | gate 3 moves |
 | Thu 17 Dec | Dave | Hatches, locks, shelving construction; platform bed house drawing. | cut to v1.1 (decided) |
 | Fri 18 Dec | Kyle | Conference table border, bolt sizes, archway spacers (A2). | conference table out of v1 with Dave's dated OK |
-| Tue 22 Dec | Kyle | Type the measured flat lengths from the test bends. | G3 waived for the release candidate; v1 ships on published numbers, labelled not calibrated, and Dave decides at sign-off |
+| Wed 23 Dec | Kyle | Type the measured flat lengths from the test bends (a report on 22 Dec is welcome; the waiver deadline is end of Wed 23 Dec). | G3 waived for the release candidate; v1 ships on published numbers, labelled not calibrated, and Dave decides at sign-off |
 | Wed 23 Dec | Dave | Open the review page; sign one set per type. | sign-off waits |
 | 26 to 28 Dec | Dave | Release sign-off. | v1 waits, nothing deploys |
 
 ## Cut from v1 (after v1, in this order)
 
-E5 command and connector tool and richer selectors, sweep and loft on screen, sketch polygon and fillet on screen, timeline reorder, design file diff, hem, jog and nesting (F5), named hole sizes (needs Kyle), second shop rule set (RS4), old-job importer (A8), quoting (A10), own renderer (A12), open-source sweep (A13), lint and size gates (A14, a known quality risk, first job after v1), tablet, phone, web service, bed site, whole-room builder, accounts, pricing, surfaces, CAM, stress, Mac. The screen redesign (H0) keeps six items: top bar, tool strip, settings panel, dark mode, keys, small screen.
+the command and connector tool and richer selectors (worklist E5, not lane item E5), sweep and loft on screen, sketch polygon and fillet on screen, timeline reorder, design file diff, hem, jog and nesting (F5), named hole sizes (needs Kyle), second shop rule set (RS4), old-job importer (A8), quoting (A10), own renderer (A12), open-source sweep (A13), lint and size gates (A14, a known quality risk, first job after v1), tablet, phone, web service, bed site, whole-room builder, accounts, pricing, surfaces, CAM, stress, Mac. The screen redesign (H0) keeps six items: top bar, tool strip, settings panel, dark mode, keys, small screen.
 
 ## Merge math
 
