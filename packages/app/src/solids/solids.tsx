@@ -2,8 +2,7 @@
 // page sends the design (with the step being set up as a preview) and gets each part back as a mesh; every edit to a
 // sketch or a step asks again, so the solid follows the sketch. A newer ask replaces an older one.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { DrawnExtrude, DrawnRevolve, DrawnStep } from "@gerarden-cad/core/drawn";
-import type { DrawnSketch } from "@gerarden-cad/core/sketch";
+import type { Drawn, DrawnExtrude, DrawnRevolve, DrawnStep } from "@gerarden-cad/core/drawn";
 import { fraction } from "@gerarden-cad/core/units";
 import { Icon } from "../icons.tsx";
 import { inches } from "../boxes.tsx";
@@ -12,70 +11,95 @@ import type { Ctx } from "../state.tsx";
 
 export interface Modelled { name: string; volume: number; weightLb: number; mesh: Shown["mesh"]; steps: { words: string; status: string; message?: string }[] }
 const ASSEMBLY = "Modelled";
+export type SolidStep = DrawnExtrude | DrawnRevolve;
+const isSolid = (step: DrawnStep): step is SolidStep => step.kind === "extrude" || step.kind === "revolve";
 
-/** The modelled parts of a design now (and with `preview` added as its last step), asked of the server after a short pause. */
-export function useSolids(design: { drawn?: unknown[] } | undefined, marker: number | undefined, preview: DrawnExtrude | DrawnRevolve | null) {
-  const [got, setGot] = useState<{ parts: Modelled[]; error: string }>({ parts: [], error: "" });
-  const n = useRef(0);
+/** Put an edited feature back in the same place so the steps that depend on it still follow it. */
+function applyPreview(drawn: readonly DrawnStep[], step: SolidStep): DrawnStep[] {
+  const at = drawn.findIndex((d) => isSolid(d) && d.name === step.name);
+  return at < 0 ? [...drawn, step] : drawn.map((d, i) => i === at ? step : d);
+}
+
+export function useSolids(design: { drawn?: DrawnStep[] } | undefined, marker: number | undefined, preview: SolidStep | null) {
   const drawn = design?.drawn ?? [];
-  const wanted = drawn.some((d) => ["extrude", "revolve"].includes((d as DrawnStep).kind)) || preview !== null;
+  const sent = preview ? { ...design, drawn: applyPreview(drawn, preview) } : design;
+  const request = sent && (preview || drawn.some(isSolid))
+    ? JSON.stringify({ design: sent, ...(marker !== undefined && !preview ? { marker } : {}) }) : "";
+  const [got, setGot] = useState<{ request: string; parts: Modelled[]; error: string }>({ request: "", parts: [], error: "" });
   useEffect(() => {
-    const me = ++n.current;
-    if (!design || !wanted) { setGot((g) => (g.parts.length || g.error ? { parts: [], error: "" } : g)); return; }
+    if (!request) return;
+    const controller = new AbortController();
     const t = setTimeout(async () => {
       try {
-        const sent = preview ? { ...design, drawn: [...drawn, preview] } : design;
-        const r = await fetch("/api/solids", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ design: sent, ...(marker === undefined ? {} : { marker }) }) });
+        const r = await fetch("/api/solids", { method: "POST", headers: { "content-type": "application/json" }, body: request, signal: controller.signal });
         const a = (await r.json()) as { ok: boolean; solids?: Modelled[]; refusal?: string };
-        if (me === n.current) setGot(a.ok ? { parts: a.solids ?? [], error: "" } : { parts: [], error: a.refusal ?? "The solids were refused." });
+        if (!controller.signal.aborted) setGot(a.ok ? { request, parts: a.solids ?? [], error: "" } : { request, parts: [], error: a.refusal ?? "The solids were refused." });
       } catch {
-        if (me === n.current) setGot({ parts: [], error: "The solids could not be built: the app's server did not answer." });
+        if (!controller.signal.aborted) setGot({ request, parts: [], error: "The solids could not be built: the app's server did not answer." });
       }
     }, 200); // CAD: pause in ms, so typing a distance asks once
-    return () => clearTimeout(t);
-  }, [JSON.stringify(design), marker, JSON.stringify(preview)]);
+    return () => { clearTimeout(t); controller.abort(); };
+  }, [request]);
   // One array per answer, so the view is redrawn when the solids change and not on every render.
-  const shown = useMemo<Shown[]>(() => got.parts.filter((p) => p.mesh.indices.length > 0).map((p) => ({ mesh: p.mesh, look: "raw", assembly: ASSEMBLY })), [got]);
-  return { ...got, shown };
+  const current = request !== "" && got.request === request;
+  const shown = useMemo<Shown[]>(() => current ? got.parts.filter((p) => p.mesh.indices.length > 0).map((p) => ({ mesh: p.mesh, look: "raw", assembly: ASSEMBLY })) : [], [got, current]);
+  return { parts: current ? got.parts : [], error: current ? got.error : "", pending: !!request && !current, shown };
 }
 
 const WAYS = [["away", "Away from you"], ["toward", "Toward you"], ["both", "Both ways"]] as const;
 const AXES = [["y", "Its up axis (y)"], ["x", "Its across axis (x)"]] as const;
 const OPS = [["new", "New part"], ["join", "Join to a part"], ["cut", "Cut from a part"]] as const;
 
-/** The Extrude button, its dialog (the preview is live in the view while it is open) and the weight of what is modelled. */
 const DIST = "The distance is how far it is pushed, in inches, more than 0.", TURN = "The angle is how far it turns, in degrees, more than 0 and at most 360.";
-export function ExtrudeTool({ c, kind = "extrude" }: { c: Ctx; kind?: "extrude" | "revolve" }) {
-  const turn = kind === "revolve", Kind = turn ? "Revolve" : "Extrude", dist = turn ? TURN : DIST;
-  const { drawn, modelled, preview, setPreview, setDrawnDraft, sketches } = c;
-  const steps = drawn as DrawnStep[];
-  const news = steps.filter((s): s is DrawnExtrude | DrawnRevolve => (s.kind === "extrude" || s.kind === "revolve") && (s.op ?? "new") === "new");
-  const [text, setText] = useState(turn ? "360" : "1");
-  const [bad, setBad] = useState("");
-  const name = () => { let i = steps.filter((s) => s.kind === kind).length + 1; while (steps.some((s) => s.name === `${Kind} ${i}`)) i++; return `${Kind} ${i}`; };
-  const read = (t: string): number | null => { try { const d = inches(t); return d > 0 && (!turn || d <= 360) ? d : null; } catch { return null; } };
-  const open = () => { setText(turn ? "360" : "1"); setBad(""); const sketch = (sketches.at(-1) as DrawnSketch | undefined)?.name ?? ""; setPreview(turn ? { kind: "revolve", name: name(), sketch, axis: "y", angle: 360 } : { kind: "extrude", name: name(), sketch, distance: 1 }); };
-  const edit = (o: Partial<DrawnExtrude> | Partial<DrawnRevolve>) => setPreview({ ...preview!, ...o } as DrawnExtrude | DrawnRevolve);
-  const ok = () => {
-    if (read(text) === null) { setBad(dist); return; }
-    if (modelled.error) { setBad(modelled.error); return; }
-    setDrawnDraft([...steps, preview!] as never); setPreview(null);
+export function ExtrudeTool({ c }: { c: Ctx }) {
+  const { drawn, drawHeld, preview, setPreview, sketches } = c;
+  const open = () => {
+    const sketch = sketches.filter((s) => !s.off).at(-1);
+    if (!sketch) return;
+    let n = 1;
+    while (drawn.some((s) => s.name.toLowerCase() === `extrude ${n}`)) n++;
+    setPreview({ kind: "extrude", name: `Extrude ${n}`, sketch: sketch.name, distance: 1 });
   };
-  return <>
-    <button class="tool" data-extrude={turn ? undefined : ""} data-revolve={turn ? "" : undefined} disabled={sketches.length === 0} title={sketches.length ? (turn ? "Turn a sketch about its own axis into a solid: new part, join or cut" : "Push a sketch into a solid: new part, join or cut") : "Draw a sketch first"} onClick={open}><Icon name="plate" /><span>{Kind}</span></button>
-    {!turn && modelled.parts.length > 0 && <span class="readout" data-modelled>{modelled.parts.map((p) => `${p.name}: ${p.volume.toFixed(2)} cu in, ${p.weightLb.toFixed(2)} lb steel`).join("; ")}</span>}
-    {preview?.kind === kind && <section class="solid-dialog" role="dialog" aria-label={Kind}>
+  return <button class="tool" data-extrude disabled={drawHeld || !sketches.some((s) => !s.off)} aria-expanded={preview?.kind === "extrude"} title="Push a sketch into a solid: new part, join or cut" onClick={open}><Icon name="plate" /><span>Extrude</span></button>;
+}
+
+export function SolidDialog({ c, preview }: { c: Ctx; preview: SolidStep }) {
+  const turn = preview.kind === "revolve", Kind = turn ? "Revolve" : "Extrude", dist = turn ? TURN : DIST;
+  const { drawn, modelled, setPreview, setDrawnDraft, sketches } = c;
+  const steps = drawn as DrawnStep[];
+  const at = steps.findIndex((step) => step.name === preview.name);
+  const before = at < 0 ? steps : steps.slice(0, at);
+  const profiles = sketches.filter((s) => !s.off && before.includes(s));
+  const news = before.filter((s) => isSolid(s) && !s.off && (s.op ?? "new") === "new");
+  const [text, setText] = useState(String(turn ? preview.angle ?? 360 : preview.distance));
+  const [bad, setBad] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { input.current?.focus(); }, []);
+  const read = (t: string): number | null => { try { const d = inches(t); return d > 0 && (!turn || d <= 360) ? d : null; } catch { return null; } };
+  const edit = (o: Partial<DrawnExtrude> | Partial<DrawnRevolve>) => setPreview({ ...preview, ...o } as SolidStep);
+  const next = applyPreview(steps, preview);
+  const target = preview.into ?? preview.name;
+  const part = modelled.parts.find((p) => p.name === target);
+  const index = next.filter((s) => isSolid(s) && !s.off && (s.into ?? s.name) === target).findIndex((s) => s.name === preview.name);
+  const result = part?.steps[index];
+  const error = modelled.error || (result && result.status !== "ok" ? result.message || result.words : "");
+  const close = () => {
+    setPreview(null);
+    c.focusLater(() => at < 0 ? document.querySelector("[data-extrude]") : [...document.querySelectorAll<HTMLButtonElement>(".timeline button[data-step]")].find((b) => b.dataset.step === preview.name) ?? null);
+  };
+  const ok = () => { setDrawnDraft(next as Drawn[]); close(); };
+  return <section class="solid-dialog" role="dialog" aria-label={Kind} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
       <header>{Kind}</header>
-      <label>Profile <select aria-label="Profile" value={preview.sketch} onChange={(e) => edit({ sketch: (e.target as HTMLSelectElement).value })}>{sketches.map((s) => <option value={s.name}>{s.name}</option>)}</select></label>
+      <label>Profile <select aria-label="Profile" value={preview.sketch} onChange={(e) => edit({ sketch: (e.target as HTMLSelectElement).value })}>{profiles.map((s) => <option value={s.name}>{s.name}</option>)}</select></label>
       {turn ? <label>Axis <select aria-label="Axis" value={(preview as DrawnRevolve).axis} onChange={(e) => edit({ axis: (e.target as HTMLSelectElement).value as "x" | "y" })}>{AXES.map(([v, l]) => <option value={v}>{l}</option>)}</select></label> : null}
-      <label>{turn ? "Angle" : "Distance"} <input aria-label={turn ? "Angle" : "Distance"} class={bad && read(text) === null ? "num bad" : "num"} value={text} onInput={(e) => { const t = (e.target as HTMLInputElement).value; setText(t); const d = read(t); setBad(d === null ? dist : ""); if (d !== null) edit(turn ? { angle: d } : { distance: d }); }} /></label>
+      <label>{turn ? "Angle" : "Distance"} <input ref={input} aria-label={turn ? "Angle" : "Distance"} class={bad ? "num bad" : "num"} value={text} onInput={(e) => { const t = (e.target as HTMLInputElement).value; setText(t); const d = read(t); setBad(d === null ? dist : ""); if (d !== null) edit(turn ? { angle: d } : { distance: d }); }} /></label>
       {!turn && <label>Direction <select aria-label="Direction" value={(preview as DrawnExtrude).way ?? "away"} onChange={(e) => edit({ way: (e.target as HTMLSelectElement).value as never })}>{WAYS.map(([v, l]) => <option value={v}>{l}</option>)}</select></label>}
-      <label>Operation <select aria-label="Operation" value={preview.op ?? "new"} onChange={(e) => { const op = (e.target as HTMLSelectElement).value as "new" | "join" | "cut"; const { into: _, ...rest } = preview; setPreview(op === "new" ? { ...rest, op } : { ...rest, op, into: news[0]?.name }); }}>{OPS.map(([v, l]) => <option value={v}>{l}</option>)}</select></label>
+      <label>Operation <select aria-label="Operation" value={preview.op ?? "new"} onChange={(e) => { const op = (e.target as HTMLSelectElement).value as "new" | "join" | "cut"; const { into: _, ...rest } = preview; setPreview(op === "new" ? { ...rest, op } : { ...rest, op, into: news[0]?.name }); }}>{OPS.map(([v, l]) => <option value={v} disabled={v !== "new" && !news.length}>{l}</option>)}</select></label>
       {(preview.op ?? "new") !== "new" && <label>Part <select aria-label="Part" value={preview.into ?? ""} onChange={(e) => edit({ into: (e.target as HTMLSelectElement).value })}>{news.map((s) => <option value={s.name}>{s.name}</option>)}</select></label>}
-      {(bad || modelled.error) && <p class="refusal" role="alert">{bad || modelled.error}</p>}
-      <footer><button data-solid-ok onClick={ok}>OK</button><button data-solid-cancel onClick={() => setPreview(null)}>Cancel</button></footer>
-    </section>}
-  </>;
+      {(bad || error) && <p class="refusal" role="alert">{bad || error}</p>}
+      {modelled.pending && <span role="status">Building preview...</span>}
+      <footer><button data-solid-ok disabled={!!bad || !!error || result?.status !== "ok"} onClick={ok}>OK</button><button data-solid-cancel onClick={close}>Cancel</button></footer>
+    </section>;
 }
 
 /** One line for the timeline: what an extrude step comes to. */

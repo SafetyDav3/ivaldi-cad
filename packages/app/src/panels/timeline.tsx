@@ -11,7 +11,7 @@ import { extrudeTitle } from "../solids/solids.tsx";
 import type { Ctx } from "../state.tsx";
 
 export function Timeline({ c }: { c: Ctx }) {
-  const { askSteps, canCompare, changed, changes, design, designs, draft, drawn, mayLeave, model, openMember, openPlate, params, pick, rendering, rolled, setChanged, setMarker, setPick, setRendering, setShopping, setSteps, shopFrom, shopping, steps, template, versions, whatChanged } = c;
+  const { askSteps, canCompare, changed, changes, design, designs, draft, drawHeld, drawn, mayLeave, model, openMember, openPlate, params, pick, rendering, rolled, setChanged, setMarker, setPick, setPreview, setRendering, setShopping, setSteps, shopFrom, shopping, steps, template, versions, whatChanged } = c;
   return (
       <footer class="timeline" aria-label="Timeline">
         <ol>
@@ -24,7 +24,7 @@ export function Timeline({ c }: { c: Ctx }) {
             return d.kind === "sketch"
               ? <li {...mark} class={`step drawn sketch-step ${state}${later ? " later" : ""}`} title={`${why}Sketch on the ${d.plane}: ${Object.keys(d.points).length} points; open the Sketch tab to edit`}><Icon name="sketch" />Sketch: {d.name}</li>
               : (d.kind === "extrude" || d.kind === "revolve")
-              ? <li {...mark} class={`step drawn extrude-step ${state}${later ? " later" : ""}`} title={`${why}${extrudeTitle(d)}`}><Icon name="plate" />{d.kind === "revolve" ? "Revolve" : "Extrude"}: {d.name}</li>
+              ? <li><button {...mark} class={`step drawn extrude-step ${state}${later ? " later" : ""}`} disabled={drawHeld || d.off} title={`${why}${extrudeTitle(d)}; click to edit`} onClick={() => { setMarker(null); setPreview(d); }}><Icon name="plate" />{d.kind === "revolve" ? "Revolve" : "Extrude"}: {d.name}</button></li>
               : d.kind === "plate"
               ? <li><button {...mark} class={`step drawn ${state}${later ? " later" : ""}`} title={`${why}${"sketch" in d ? `Made from ${d.sketch}` : `Drawn on the ${d.plane}: ${fraction(d.w)} x ${fraction(d.h)}`}; click to edit`} onClick={() => openPlate(d)}><Icon name="plate" />Plate: {d.name}</button></li>
               : <li><button {...mark} class={`step drawn member ${state}${later ? " later" : ""}`} title={`${why}${d.stock} from ${d.from.map(fraction).join(", ")} to ${d.to.map(fraction).join(", ")}; click to edit`} onClick={() => openMember(d)}><Icon name="member" />Member: {d.name}</button></li>;

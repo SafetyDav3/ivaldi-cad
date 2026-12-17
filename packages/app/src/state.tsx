@@ -13,8 +13,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { checkDesign, SCHEMA, type Design } from "@gerarden-cad/core/design";
 import type { NamedSize } from "@gerarden-cad/core/sizes";
 import { sketchesOf } from "@gerarden-cad/core/drawn";
-import type { DrawnExtrude, DrawnRevolve } from "@gerarden-cad/core/drawn";
-import { useSolids } from "./solids/solids.tsx";
+import { useSolids, type SolidStep } from "./solids/solids.tsx";
 import { checkDrawn, drawnParts, rectFrame, type Drawn, type DrawnMember, type DrawnPlate, platesOf, type RectFrame } from "@gerarden-cad/core/drawn";
 import { fraction } from "@gerarden-cad/core/units";
 import { worldBox } from "@gerarden-cad/core/part";
@@ -169,7 +168,7 @@ export function useApp() {
   }, [focusTick]);
   const carry = useRef<Drawn[] | null>(null);
   useEffect(() => {
-    setDraft({}); setDrawnDraft(null); setSizesDraft(null); setChanged(null); setShopping(false); setRendering(false); setMenu(null);
+    setDraft({}); setDrawnDraft(null); setSizesDraft(null); setChanged(null); setShopping(false); setRendering(false); setMenu(null); setPreview(null);
     const sent = carry.current, now = (designs[pick]?.design as { drawn?: Drawn[] } | undefined)?.drawn ?? [];
     carry.current = null;
     const on = <E extends Ed<Drawn>,>(e: E | null): E | null => {
@@ -232,8 +231,8 @@ export function useApp() {
   const marker = markerAt && markerAt.draft === drawnDraft && markerAt.pick === pick ? markerAt.m : null;
   const setMarker = (m: number | null) => setMarkerAt(m === null ? null : { m, draft: drawnDraft, pick });
   const rolled = marker !== null && marker < drawn.length ? marker : undefined;
-  const [preview, setPreview] = useState<DrawnExtrude | DrawnRevolve | null>(null);
-  const modelled = useSolids(shownDesign as { drawn?: unknown[] } | undefined, rolled, preview);
+  const [preview, setPreview] = useState<SolidStep | null>(null);
+  const modelled = useSolids(shownDesign, rolled, preview);
   const [workerErr, setWorkerErr] = useState("");
   const worker = useRef<Worker | null>(null);
   const seq = useRef(0);

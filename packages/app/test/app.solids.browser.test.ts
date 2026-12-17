@@ -29,6 +29,65 @@ after(async () => { await browser?.close(); server?.close(); fs.rmSync(data, { r
 
 const shown = (p: Page) => p.locator(".view").getAttribute("data-shown").then(Number);
 
+test("sketch and size a plate from scratch, then edit its extrusion in place from the timeline", async () => {
+  const p = await browser.newPage({ viewport: { width: 1400, height: 900 }, reducedMotion: "reduce" });
+  try {
+    await p.addInitScript(() => localStorage.setItem("ivaldi.explodeUsed", "yes"));
+    await p.goto(url);
+    await p.getByRole("button", { name: "New from scratch" }).click();
+    const form = p.getByRole("form", { name: "New design from scratch" });
+    await form.getByLabel("Customer").fill("Shop Stock");
+    await form.getByLabel("Job").fill("Solids");
+    await form.getByLabel("Item").fill("Test Plate");
+    await form.getByRole("button", { name: "Start drawing" }).click();
+    await p.locator(".sketch").getByRole("button", { name: "Cancel" }).click();
+    const sketches = p.getByRole("region", { name: "Sketches" });
+    await sketches.getByRole("button", { name: "New sketch" }).click();
+    for (const [kind, target, value] of [["fixed", "p1", ""], ["size", "l1", "2"], ["size", "l2", "3"]] as const) {
+      await sketches.getByLabel("Lock kind").selectOption(kind);
+      await sketches.getByLabel("Lock on").fill(target);
+      await sketches.getByLabel("Lock value").fill(value);
+      await sketches.getByRole("button", { name: "Add lock" }).click();
+    }
+    await sketches.getByText(/fully sized/i).waitFor();
+
+    const volume = (n: string) => p.locator("[data-modelled]").filter({ hasText: `Extrude 1: ${n} cu in` }).waitFor();
+    const feature = p.locator(".timeline").getByRole("button", { name: "Extrude: Extrude 1" });
+    await p.getByRole("button", { name: "Extrude", exact: true }).click();
+    const dialog = p.getByRole("dialog", { name: "Extrude" });
+    await dialog.getByLabel("Distance").fill("1.5");
+    await volume("9.00");
+    await dialog.getByRole("button", { name: "OK" }).click();
+    await feature.click({ timeout: 5000 });
+    assert.equal(await dialog.getByLabel("Distance").inputValue(), "1.5");
+    await dialog.getByLabel("Distance").fill("2");
+    await volume("12.00");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await volume("9.00");
+    await feature.click();
+    await dialog.getByLabel("Distance").fill("2");
+    await dialog.getByRole("button", { name: "OK" }).click();
+    await volume("12.00");
+    assert.equal(await feature.count(), 1);
+    await p.waitForFunction(() => document.querySelector(".view")?.getAttribute("data-shown") === "1");
+    await sketches.getByRole("listitem").filter({ hasText: "l1 is 2" }).getByRole("button", { name: /Remove lock/ }).click();
+    await sketches.getByLabel("Lock on").fill("l1");
+    await sketches.getByLabel("Lock value").fill("4");
+    await sketches.getByRole("button", { name: "Add lock" }).click();
+    await volume("24.00");
+
+    await p.getByLabel("Your name").fill("Test operator");
+    await p.getByLabel("Why").fill("Size the extrusion");
+    await p.getByRole("button", { name: "Save as v1" }).click();
+    await p.locator(".sketch .saved").waitFor();
+    const saved = (server_.designs() as { saved?: string; design: { item: string; drawn?: { kind: string; distance?: number }[] } }[])
+      .find((d) => d.saved && d.design.item === "Test Plate");
+    assert.deepEqual(saved?.design.drawn?.filter((d) => d.kind === "extrude").map((d) => d.distance), [2]);
+  } finally {
+    await p.close();
+  }
+});
+
 test("extrude a sketch: preview, OK, the step on the timeline, roll back, and save", async () => {
   const sk = structuredClone(T.rectangle(T.newSketch("S1", "front", [0, 0, 0]), [0, 0], [2, 3]).sketch);
   // Saved only when fully sized (a loose sketch never reaches the shop): pin the corner and size both sides.
@@ -47,8 +106,7 @@ test("extrude a sketch: preview, OK, the step on the timeline, roll back, and sa
 
   await p.locator("[data-extrude]").click();
   await p.getByLabel("Distance").fill("1.5");
-  await p.locator("[data-modelled]").waitFor();
-  assert.match((await p.locator("[data-modelled]").textContent())!, /Extrude 1: 9\.00 cu in, 2\.55 lb steel/);
+  await p.locator("[data-modelled]").filter({ hasText: "Extrude 1: 9.00 cu in, 2.55 lb steel" }).waitFor();
   assert.equal(await shown(p), 1); // the preview is in the view before OK
   await p.getByLabel("Distance").fill("0");
   await p.getByText("more than 0").waitFor();
