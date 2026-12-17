@@ -29,8 +29,10 @@ after(async () => { await browser?.close(); server?.close(); fs.rmSync(data, { r
 
 const shown = (p: Page) => p.locator(".view").getAttribute("data-shown").then(Number);
 
-test("sketch and size a plate from scratch, then edit its extrusion in place from the timeline", async () => {
+test("size a plate from scratch, recover a busy extrusion preview, and edit it from the timeline", async () => {
   const p = await browser.newPage({ viewport: { width: 1400, height: 900 }, reducedMotion: "reduce" });
+  let releaseOlder = () => {};
+  const olderInFlight = new Promise<void>((resolve) => { releaseOlder = resolve; });
   try {
     await p.addInitScript(() => localStorage.setItem("ivaldi.explodeUsed", "yes"));
     await p.goto(url);
@@ -51,11 +53,37 @@ test("sketch and size a plate from scratch, then edit its extrusion in place fro
     }
     await sketches.getByText(/fully sized/i).waitFor();
 
-    const volume = (n: string) => p.locator("[data-modelled]").filter({ hasText: `Extrude 1: ${n} cu in` }).waitFor();
+    const volume = (n: string, timeout?: number) => p.locator("[data-modelled]").filter({ hasText: `Extrude 1: ${n} cu in` }).waitFor({ timeout });
     const feature = p.locator(".timeline").getByRole("button", { name: "Extrude: Extrude 1" });
+    // Hold the first preview in flight and refuse the newer one once, as a server still building the old request would.
+    const busy = "The solids are already being built on this computer: wait for them to finish, then try again.";
+    let holdOlder = true, refuseNewer = true;
+    await p.route("**/api/solids", async (route) => {
+      const distance = route.request().postDataJSON().design.drawn.at(-1)?.distance;
+      if (distance === 1.5 && holdOlder) {
+        holdOlder = false;
+        await olderInFlight;
+        await route.abort();
+      } else if (distance === 2 && refuseNewer) {
+        refuseNewer = false;
+        await route.fulfill({ status: 429, json: { ok: false, refusal: busy } });
+        releaseOlder();
+      } else await route.continue();
+    });
     await p.getByRole("button", { name: "Extrude", exact: true }).click();
     const dialog = p.getByRole("dialog", { name: "Extrude" });
-    await dialog.getByLabel("Distance").fill("1.5");
+    const distance = dialog.getByLabel("Distance");
+    await Promise.all([
+      p.waitForRequest((r) => r.url().endsWith("/api/solids") && r.postDataJSON().design.drawn.at(-1)?.distance === 1.5),
+      distance.fill("1.5"),
+    ]);
+    await Promise.all([
+      p.waitForResponse((r) => r.url().endsWith("/api/solids") && r.status() === 429),
+      distance.fill("2"),
+    ]);
+    await volume("12.00", 10000);
+    assert.ok(await dialog.getByRole("button", { name: "OK" }).isEnabled());
+    await distance.fill("1.5");
     await volume("9.00");
     await dialog.getByRole("button", { name: "OK" }).click();
     await feature.click({ timeout: 5000 });
@@ -84,6 +112,7 @@ test("sketch and size a plate from scratch, then edit its extrusion in place fro
       .find((d) => d.saved && d.design.item === "Test Plate");
     assert.deepEqual(saved?.design.drawn?.filter((d) => d.kind === "extrude").map((d) => d.distance), [2]);
   } finally {
+    releaseOlder();
     await p.close();
   }
 });

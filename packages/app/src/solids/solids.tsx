@@ -29,16 +29,26 @@ export function useSolids(design: { drawn?: DrawnStep[] } | undefined, marker: n
   useEffect(() => {
     if (!request) return;
     const controller = new AbortController();
-    const t = setTimeout(async () => {
+    const { signal } = controller;
+    let retries = 0;
+    const build = async () => {
       try {
-        const r = await fetch("/api/solids", { method: "POST", headers: { "content-type": "application/json" }, body: request, signal: controller.signal });
+        const r = await fetch("/api/solids", { method: "POST", headers: { "content-type": "application/json" }, body: request, signal });
         const a = (await r.json()) as { ok: boolean; solids?: Modelled[]; refusal?: string };
-        if (!controller.signal.aborted) setGot(a.ok ? { request, parts: a.solids ?? [], error: "" } : { request, parts: [], error: a.refusal ?? "The solids were refused." });
+        if (signal.aborted) return;
+        // The server can still be building a superseded request after the browser aborts it.
+        if (r.status === 429 && retries < 7) {
+          timer = setTimeout(build, Math.min(250 * 2 ** retries, 1000)); // at most 5.75 seconds of retry delays
+          retries++;
+          return;
+        }
+        setGot(a.ok ? { request, parts: a.solids ?? [], error: "" } : { request, parts: [], error: a.refusal ?? "The solids were refused." });
       } catch {
-        if (!controller.signal.aborted) setGot({ request, parts: [], error: "The solids could not be built: the app's server did not answer." });
+        if (!signal.aborted) setGot({ request, parts: [], error: "The solids could not be built: the app's server did not answer." });
       }
-    }, 200); // CAD: pause in ms, so typing a distance asks once
-    return () => { clearTimeout(t); controller.abort(); };
+    };
+    let timer = setTimeout(build, 200); // CAD: pause in ms, so typing a distance asks once
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [request]);
   // One array per answer, so the view is redrawn when the solids change and not on every render.
   const current = request !== "" && got.request === request;
