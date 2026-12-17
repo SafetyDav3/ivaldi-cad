@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -35,4 +37,18 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:npm_config_offline = 'true'
           node --test tests/desktop-launch.test.mjs
-      # Public artifact upload waits for the release and redistribution decision.
+      - name: Build the internal installer
+        run: node packages/desktop/package-installer.mjs
+      - name: Install, launch and uninstall in a fresh standard-user profile
+        run: .\packages\desktop\smoke-clean-profile.ps1
+      - name: Store the tested installer for PR 98 handoff
+        if: github.event.pull_request.number == 98 && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ivaldi-cad-windows-x64-${{ github.event.pull_request.head.sha }}
+          path: |
+            out/desktop/ivaldi-cad-windows-x64-setup.exe
+            out/desktop/ivaldi-cad-windows-x64-setup.exe.sha256
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
