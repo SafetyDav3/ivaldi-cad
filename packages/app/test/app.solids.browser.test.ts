@@ -139,7 +139,7 @@ test("extrude a sketch: preview, OK, the step on the timeline, roll back, and sa
   assert.equal(await shown(p), 1); // the preview is in the view before OK
   await p.getByLabel("Distance").fill("0");
   await p.getByText("more than 0").waitFor();
-  await p.getByLabel("Distance").fill("1.5");
+    await p.getByLabel("Distance").fill('1.5"');
   await p.locator("[data-solid-ok]").click();
   await p.locator('.timeline [data-step="Extrude 1"][data-state="built"]').waitFor();
   await p.waitForFunction(() => document.querySelector(".view")?.getAttribute("data-shown") === "1"); // the timeline settles (its marker resets on an edit) before it is rolled back
@@ -211,6 +211,19 @@ test("Revolve creates and edits a solid, restores it after cancel and rollback, 
     assert.equal(await feature.count(), 0);
 
     await tool.click();
+    await angle.fill("90");
+    await volume("18.85"); // a quarter turn about y
+    await tool.click();
+    await volume("75.40");
+    assert.equal(await angle.inputValue(), "360", "reopening the tool resets both the displayed angle and the preview");
+    await angle.fill('90"');
+    await dialog.getByRole("alert").filter({ hasText: "degrees" }).waitFor({ timeout: 5000 });
+    assert.ok(await ok.isDisabled());
+    await tool.click();
+    assert.equal(await angle.inputValue(), "360");
+    await ok.click();
+    assert.match((await feature.getAttribute("title"))!, /360 degrees/);
+    await feature.click();
     await axis.selectOption("x");
     await angle.fill("361");
     await dialog.getByRole("alert").filter({ hasText: "at most 360" }).waitFor();
@@ -229,6 +242,11 @@ test("Revolve creates and edits a solid, restores it after cancel and rollback, 
     await feature.click();
     await angle.fill("90");
     await volume("23.56");
+    await feature.click();
+    await volume("47.12");
+    assert.equal(await angle.inputValue(), "180", "reopening the timeline step resets the draft to its saved angle");
+    await angle.fill("90");
+    await volume("23.56");
     await ok.click();
     await p.locator('.timeline [data-step="Revolve 1"][data-state="built"]').waitFor();
     assert.equal(await feature.count(), 1);
@@ -244,9 +262,10 @@ test("Revolve creates and edits a solid, restores it after cancel and rollback, 
     await p.getByLabel("Why").fill("Set the arc of the solid");
     await p.getByRole("button", { name: /^Save as/ }).click();
     await p.locator(".sketch .saved").waitFor();
-    const saved = (server_.designs() as { name: string; saved?: string; design: { item: string } }[])
+    const saved = (server_.designs() as { name: string; saved?: string; design: { item: string; drawn?: { kind: string; angle?: number }[] } }[])
       .find((d) => d.saved && d.design.item === "Turn blank");
     assert.ok(saved?.saved);
+    assert.equal(saved.design.drawn?.find((d) => d.kind === "revolve")?.angle, 90);
     await p.reload();
     await p.getByLabel("Design", { exact: true }).selectOption({ label: saved.name });
     await volume("23.56");

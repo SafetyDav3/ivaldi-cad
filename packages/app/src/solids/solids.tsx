@@ -66,7 +66,7 @@ const OPS = [["new", "New part"], ["join", "Join to a part"], ["cut", "Cut from 
 
 const DIST = "The distance is how far it is pushed, in inches, more than 0.", TURN = "The angle is how far it turns, in degrees, more than 0 and at most 360.";
 export function SolidTool({ c, kind }: { c: Ctx; kind: SolidStep["kind"] }) {
-  const { drawn, drawHeld, preview, setPreview, sketches } = c;
+  const { drawn, drawHeld, openSolid, preview, sketches } = c;
   const turn = kind === "revolve";
   const label = turn ? "Revolve" : "Extrude";
   const title = turn ? "Turn a sketch about its axis: new part, join or cut" : "Push a sketch into a solid: new part, join or cut";
@@ -76,7 +76,7 @@ export function SolidTool({ c, kind }: { c: Ctx; kind: SolidStep["kind"] }) {
     let n = 1;
     while (drawn.some((s) => s.name.toLowerCase() === `${kind} ${n}`)) n++;
     const step = { name: `${label} ${n}`, sketch: sketch.name };
-    setPreview(turn ? { ...step, kind, axis: "y" } : { ...step, kind, distance: 1 });
+    openSolid(turn ? { ...step, kind, axis: "y" } : { ...step, kind, distance: 1 });
   };
   return <button class="tool" data-extrude={turn ? undefined : true} data-revolve={turn ? true : undefined} disabled={drawHeld || !sketch} aria-expanded={preview?.kind === kind} title={title} onClick={open}><Icon name="plate" /><span>{label}</span></button>;
 }
@@ -93,7 +93,10 @@ export function SolidDialog({ c, preview }: { c: Ctx; preview: SolidStep }) {
   const [bad, setBad] = useState("");
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { input.current?.focus(); }, []);
-  const read = (t: string): number | null => { try { const d = inches(t); return d > 0 && (!turn || d <= 360) ? d : null; } catch { return null; } };
+  const read = (t: string): number | null => {
+    if (turn && t.includes('"')) return null;
+    try { const d = inches(t); return d > 0 && (!turn || d <= 360) ? d : null; } catch { return null; }
+  };
   const edit = (o: Partial<DrawnExtrude> | Partial<DrawnRevolve>) => setPreview({ ...preview, ...o } as SolidStep);
   const next = applyPreview(steps, preview);
   const target = preview.into ?? preview.name;
