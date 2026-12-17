@@ -1279,5 +1279,25 @@ test("Sketcher: the Line and Rectangle tools draw from two clicks", async () => 
   await sk.getByLabel("Size value").press("Enter");
   await sk.locator("circle.round").waitFor();
   await p.waitForFunction(() => Number(document.querySelector("circle.round")?.getAttribute("r")) === 1.5);
+  await sk.getByRole("button", { name: "Arc", exact: true }).click();
+  await view.click({ position: { x: 100, y: 230 } });
+  await view.click({ position: { x: 150, y: 228 } });
+  await view.click({ position: { x: 200, y: 230 } });
+  await p.getByLabel("Sketch 1: 12 points, 11 lines, arcs and circles").waitFor();
+  // A nearly straight arc has a far-off centre; the view must still frame the sketch, not the centre.
+  assert.ok(Number((await view.getAttribute("viewBox"))!.split(" ")[3]) < 30, "the view frames the arc, not its centre");
+  // A Slot takes two end centres and a click for its width: 2 arcs, 2 lines, 6 points.
+  await sk.getByRole("button", { name: "Slot", exact: true }).click();
+  await view.click({ position: { x: 20, y: 120 } });
+  await view.click({ position: { x: 120, y: 120 } });
+  await view.click({ position: { x: 70, y: 140 } });
+  await p.getByLabel("Sketch 1: 18 points, 15 lines, arcs and circles").waitFor();
+  // Typing a size while drawing: a rectangle from one click, 2 wide and 1 high toward the pointer.
+  await sk.getByRole("button", { name: "Rectangle", exact: true }).click();
+  await view.click({ position: { x: 30, y: 30 } });
+  await view.hover({ position: { x: 90, y: 90 } });
+  await sk.getByLabel("Size while drawing").fill("2 1");
+  await sk.getByLabel("Size while drawing").press("Enter");
+  await p.getByLabel("Sketch 1: 22 points, 19 lines, arcs and circles").waitFor();
   await p.close();
 });
