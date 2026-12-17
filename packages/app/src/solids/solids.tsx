@@ -11,6 +11,10 @@ import type { Ctx } from "../state.tsx";
 
 export interface Modelled { name: string; volume: number; weightLb: number; mesh: Shown["mesh"]; steps: { words: string; status: string; message?: string }[] }
 const ASSEMBLY = "Modelled";
+const SOLIDS_BUSY_STATUS = 429; // CAD: HTTP status returned while the server is building another solid
+const SOLIDS_RETRY_LIMIT = 7; // CAD: cap on retries for one preview request
+const SOLIDS_RETRY_INITIAL_MS = 250; // CAD: first retry delay in milliseconds
+const SOLIDS_RETRY_MAX_MS = 1000; // CAD: maximum delay between retries in milliseconds
 export type SolidStep = DrawnExtrude | DrawnRevolve;
 const isSolid = (step: DrawnStep): step is SolidStep => step.kind === "extrude" || step.kind === "revolve";
 
@@ -37,8 +41,8 @@ export function useSolids(design: { drawn?: DrawnStep[] } | undefined, marker: n
         const a = (await r.json()) as { ok: boolean; solids?: Modelled[]; refusal?: string };
         if (signal.aborted) return;
         // The server can still be building a superseded request after the browser aborts it.
-        if (r.status === 429 && retries < 7) {
-          timer = setTimeout(build, Math.min(250 * 2 ** retries, 1000)); // at most 5.75 seconds of retry delays
+        if (r.status === SOLIDS_BUSY_STATUS && retries < SOLIDS_RETRY_LIMIT) {
+          timer = setTimeout(build, Math.min(SOLIDS_RETRY_INITIAL_MS * 2 ** retries, SOLIDS_RETRY_MAX_MS));
           retries++;
           return;
         }
