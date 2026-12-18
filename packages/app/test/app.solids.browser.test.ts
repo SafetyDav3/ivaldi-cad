@@ -50,6 +50,9 @@ for (const transition of ["cancel after opening from rollback", "move rollback w
         if (r.url().endsWith("/api/solids")) markers.push(r.postDataJSON().marker);
       });
       await p.goto(url);
+      // Wait for the initial design list so a late response cannot replace the uploaded fixture.
+      const selectedDesign = p.locator('select[aria-label="Design"] option:checked');
+      await selectedDesign.waitFor({ state: "attached" });
       const [initialReplay] = await Promise.all([
         p.waitForResponse((r) => r.url().endsWith("/api/solids") && r.request().postDataJSON().design.item === design.item),
         p.locator("input[type=file]").setInputFiles({
@@ -102,6 +105,7 @@ for (const transition of ["cancel after opening from rollback", "move rollback w
       assert.equal(await shown(p), 1);
       assert.equal(await apart.inputValue(), "0.47");
       assert.ok((await losses.jsonValue()).every((count) => count === "1"));
+      assert.equal(await selectedDesign.textContent(), "Rollback probe.json (opened)");
     } finally {
       await p.close();
     }
