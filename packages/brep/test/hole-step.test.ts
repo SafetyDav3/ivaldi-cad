@@ -32,6 +32,26 @@ test("a circle that misses refuses the whole Hole and leaves the previous body i
   assert.ok(Math.abs(volumeOf(built.body!) - 16) < 1e-6);
 });
 
+test("blind depth starts at the circle plane and drills away, regardless of extrude direction", () => {
+  const sk = circles([1, 2]);
+  const cut = (way: string, depth: number | "through", placement = sk) =>
+    replay(extrudeFeatures(checkDrawn([plate, { ...body, way }, placement, { ...hole, depth }])).Plate!);
+
+  for (const [way, thickness] of [["away", 0.75], ["both", 0.5], ["toward", 0]] as const) {
+    const blind = cut(way, 0.75);
+    assert.equal(blind.steps[1]!.status, thickness ? "ok" : "broken", way);
+    assert.ok(Math.abs(volumeOf(blind.body!) - (16 - Math.PI / 4 * thickness)) < 1e-6, way);
+    const through = cut(way, "through");
+    assert.equal(through.steps[1]!.status, "ok", way);
+    assert.ok(Math.abs(volumeOf(through.body!) - (16 - Math.PI / 4)) < 1e-6, way);
+  }
+
+  // The front plane's normal points along -Y. Place the circles on the toward extrude's outer face.
+  const fromFace = cut("toward", 0.75, { ...sk, at: [0, -1, 0] });
+  assert.equal(fromFace.steps[1]!.status, "ok");
+  assert.ok(Math.abs(volumeOf(fromFace.body!) - (16 - Math.PI / 4 * 0.75)) < 1e-6);
+});
+
 test("Hole requires an earlier active circle sketch, an earlier modelled part and a valid depth", () => {
   const sk = circles([1, 2]);
   assert.throws(() => checkDrawn([plate, body, { ...sk, items: {} }, hole]), /no non-construction circles/);

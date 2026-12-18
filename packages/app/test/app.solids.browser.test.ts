@@ -304,6 +304,7 @@ test("Hole switches operations, rebuilds from its circle diameter and reopens th
     assert.equal(await dialog.getByLabel("Circle sketch").inputValue(), placement.name);
     assert.equal(await dialog.getByLabel("Part").inputValue(), blank.name);
     assert.equal(await depth.inputValue(), "through");
+    assert.match((await dialog.locator("#hole-depth-help").textContent())!, /starts at the sketch plane and drills away from you/);
     await volume("15.21");
     await depth.fill("0");
     await dialog.getByRole("alert").filter({ hasText: "greater than 0" }).waitFor();

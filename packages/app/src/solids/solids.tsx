@@ -140,7 +140,7 @@ export function SolidDialog({ c, preview }: { c: Ctx; preview: SolidStep }) {
   return <section class="solid-dialog" role="dialog" aria-label={Kind} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
       <header>{Kind}</header>
       <label>{hole ? "Circle sketch" : "Profile"} <select value={preview.sketch} onChange={(e) => setPreview({ ...preview, sketch: e.currentTarget.value })}>{profiles.map((s) => <option value={s.name}>{s.name}</option>)}</select></label>
-      {hole && <p id="hole-depth-help">The sketch sets the centres and diameters. Type through or a depth in inches.</p>}
+      {hole && <p id="hole-depth-help">The sketch sets the centres and diameters. A depth in inches starts at the sketch plane and drills away from you in the sketch view. Through cuts across the full part along the same axis.</p>}
       {turn && <label>Axis <select aria-label="Axis" value={preview.axis} onChange={(e) => setPreview({ ...preview, axis: e.currentTarget.value as DrawnRevolve["axis"] })}>{AXES.map(([v, l]) => <option value={v}>{l}</option>)}</select></label>}
       <label>{unitsLabel} <input ref={input} aria-label={unitsLabel} aria-describedby={hole ? "hole-depth-help" : undefined} class={bad ? "num bad" : "num"} value={text} onInput={(e) => changeUnits(e.currentTarget.value)} /></label>
       {preview.kind === "extrude" && <label>Direction <select aria-label="Direction" value={preview.way ?? "away"} onChange={(e) => setPreview({ ...preview, way: e.currentTarget.value as DrawnExtrude["way"] })}>{WAYS.map(([v, l]) => <option value={v}>{l}</option>)}</select></label>}

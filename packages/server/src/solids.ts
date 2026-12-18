@@ -12,10 +12,10 @@ export async function solidsOf(o: { design?: unknown; marker?: unknown }): Promi
   let design = checkDesign(o.design);
   if (o.marker !== undefined) design = rollBack(design, Number(o.marker));
   let { drawn } = walk(design);
-  // A Hole preview uses the same solved centres, diameters and target profiles as Save.
+  // Honor locks on fully sized Hole and profile sketches while still showing draft geometry.
   if (drawn.some((step) => step.kind === "hole" && !step.off)) {
-    const { checkSketchesSized } = await import("@gerarden-cad/solver");
-    drawn = await checkSketchesSized(drawn);
+    const { solveSolidPreviewSketches } = await import("@gerarden-cad/solver");
+    drawn = await solveSolidPreviewSketches(drawn);
   }
   const lists = brep.extrudeFeatures(drawn);
   await brep.initKernel();
