@@ -50,3 +50,32 @@ test("a partial revolve returns a mesh and respects the rollback marker", async 
   assert.equal(s.steps[0].status, "ok");
   assert.deepEqual((await (await ask({ design: d, marker: 1 })).json()).solids, []);
 });
+
+test("Hole previews the locked diameter, returns a useful miss, and respects rollback", async () => {
+  const profile = structuredClone(sk);
+  Object.assign(profile.locks ??= {}, { k5: { fixed: "p1" }, k6: { size: "l1", value: 2 }, k7: { size: "l2", value: 3 } });
+  const placement = T.circle(T.newSketch("Centres", "front", [0, 0, 0]), [1, 1], [1.25, 1]).sketch;
+  placement.locks = { k1: { fixed: "p1" }, k2: { size: "o1", value: 1 } };
+  const hole = { kind: "hole", name: "Drill", sketch: placement.name, into: foot.name, depth: 0.5 };
+  const d = design([profile, foot, placement, hole]);
+  const r = await ask({ design: d });
+  assert.equal(r.status, 200);
+  const { solids: [drilled] } = await r.json();
+  assert.deepEqual(drilled.steps.map((s: { status: string }) => s.status), ["ok", "ok"]);
+  assert.ok(Math.abs(drilled.volume - (9 - Math.PI / 8)) < 1e-6);
+  assert.ok(drilled.mesh.indices.length > 0);
+
+  const { solids: [rolled] } = await (await ask({ design: d, marker: 3 })).json();
+  assert.ok(Math.abs(rolled.volume - 9) < 1e-6);
+  assert.equal(rolled.steps.length, 1);
+
+  const miss = { ...placement, at: [5, 0, 0] };
+  const { solids: [missed] } = await (await ask({ design: design([profile, foot, miss, hole]) })).json();
+  assert.equal(missed.steps[1].status, "broken");
+  assert.match(missed.steps[1].message, /does not cut the target part/);
+  assert.ok(Math.abs(missed.volume - 9) < 1e-6);
+
+  const refused = await ask({ design: design([profile, foot, placement, { ...hole, depth: 0 }]) });
+  assert.equal(refused.status, 400);
+  assert.match((await refused.json()).refusal, /depth.*more than 0/);
+});
