@@ -22,6 +22,9 @@ let server: http.Server, browser: Browser, url = "";
 before(async () => {
   await buildApp();
   server = await start(0);
+  // Keep the one-time WASM startup outside browser assertions about replay.
+  const { initKernel } = await import("@gerarden-cad/brep");
+  await initKernel();
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
   browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
 });
@@ -47,9 +50,16 @@ for (const transition of ["cancel after opening from rollback", "move rollback w
         if (r.url().endsWith("/api/solids")) markers.push(r.postDataJSON().marker);
       });
       await p.goto(url);
-      await p.locator("input[type=file]").setInputFiles({
-        name: "Rollback probe.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(design)),
-      });
+      const [initialReplay] = await Promise.all([
+        p.waitForResponse((r) => r.url().endsWith("/api/solids") && r.request().postDataJSON().design.item === design.item),
+        p.locator("input[type=file]").setInputFiles({
+          name: "Rollback probe.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(design)),
+        }),
+      ]);
+      const initial = await initialReplay.json();
+      assert.ok(initialReplay.ok() && initial.ok, initial.refusal ?? `Initial replay HTTP ${initialReplay.status()}`);
+      assert.deepEqual(initial.solids[0].steps.map(({ sourceName, status }: { sourceName: string; status: string }) =>
+        [sourceName, status]), [["Block", "ok"], ["Rounded", "ok"]]);
       const row = p.locator('.timeline button[data-step="Rounded"]');
       const marker = p.getByLabel("Roll back to"), view = p.locator(".view");
       const volume = (value: string) => p.locator("[data-modelled]").filter({ hasText: `Block: ${value} cu in` }).waitFor();
